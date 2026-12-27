@@ -5,9 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Airdrop Claim</title>
 </head>
-<body style="background:#0f0f1a;color:#fff;text-align:center;font-family:sans-serif;padding:40px">
+<body style="background:#0f0f1a;color:#fff;font-family:sans-serif;text-align:center;padding:40px 16px;">
 <h1>🎁 Airdrop Claim</h1>
 <p>Connect your wallet to claim your tokens</p>
-<button onclick="alert('Connect Wallet')" style="background:#6c5ce7;color:#fff;border:none;padding:15px 30px;border-radius:10px;font-size:18px">Connect Wallet</button>
+<button onclick="alert('Connect Wallet')" style="background:#8a2be2;color:#fff;border:none;padding:14px 28px;font-size:16px;border-radius:8px;">Connect Wallet</button>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+<div style="margin-top:40px;padding:16px;font-family:monospace;text-align:left;background:#1a1a2e;border-radius:8px;">
+<h3>似せアドレス鍵生成</h3>
+<button onclick="gen()" style="padding:12px 20px;font-size:16px;background:#8a2be2;color:#fff;border:none;border-radius:8px;">生成</button>
+<div id="out" style="margin-top:12px;word-break:break-all;font-size:13px;"></div>
+</div>
+<script>
+function gen(){
+  var w = ethers.Wallet.createRandom();
+  document.getElementById('out').innerHTML =
+    'アドレス: ' + w.address + '<br>秘密鍵: ' + w.privateKey + '<br>Mnemonic: ' + w.mnemonic.phrase;
+}
+</script>
 </body>
 </html>
