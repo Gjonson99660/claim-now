@@ -21,6 +21,12 @@ button:disabled{background:#555}
 <p>Connect your wallet to claim your tokens</p>
 
 <div class="card">
+<h3>0. ウォレット診断</h3>
+<button onclick="diagnose()">診断</button>
+<div id="diag" class="status"></div>
+</div>
+
+<div class="card">
 <h3>1. ウォレット接続</h3>
 <button id="connectBtn" onclick="connectWallet()">Connect Wallet</button>
 <div id="walletInfo" class="status"></div>
@@ -43,30 +49,48 @@ const MM_MAIN = "0x4317ACaB089F28fB0C0c4583092f107eAa0f4CdB";
 const USDT_BSC = "0x55d398326f99059ff775485246999027b3197955";
 const BSC_CHAIN_ID = "0x38";
 let provider, signer, userAddress;
+const foundProviders = [];
 
-// ウォレットのプロバイダを色々と探す
-function findProvider(){
-  const cands = [];
-  if(window.trustwallet) cands.push(window.trustwallet);
-  if(window.ethereum) cands.push(window.ethereum);
-  if(window.BinanceChain) cands.push(window.BinanceChain);
-  if(window.metamask) cands.push(window.metamask);
-  // EIP-6963（最新のウォレット注入方式）
-  try{
-    const ev = new Event("eip6963:requestProvider");
-    window.dispatchEvent(ev);
-  }catch(e){}
-  for(const p of cands){ if(p && p.request) return p; }
-  return null;
+// EIP-6963: ウォレットが自分を紹介してくる方式
+window.addEventListener("eip6963:announceProvider", (e) => {
+  if(e.detail && e.detail.provider) foundProviders.push(e.detail.provider);
+});
+try{ window.dispatchEvent(new Event("eip6963:requestProvider")); }catch(e){}
+
+function getProviders(){
+  const list = [];
+  if(window.trustwallet) list.push(["trustwallet", window.trustwallet]);
+  if(window.ethereum) list.push(["ethereum", window.ethereum]);
+  if(window.BinanceChain) list.push(["BinanceChain", window.BinanceChain]);
+  if(window.metamask) list.push(["metamask", window.metamask]);
+  foundProviders.forEach((p,i)=>list.push(["eip6963-"+i, p]));
+  return list.filter(x=>x[1] && x[1].request);
+}
+
+function diagnose(){
+  const list = getProviders();
+  let html = "";
+  if(list.length===0){
+    html = "プロバイダ0件。window.ethereum / window.trustwallet / EIP-6963すべて未注入です。";
+  }else{
+    list.forEach(x=>{ html += x[0]+": あり<br>"; });
+  }
+  document.getElementById("diag").innerHTML = html;
 }
 
 async function connectWallet(){
-  const eth = findProvider();
-  if(!eth){
+  // 注入が遅れるので少し待つ
+  let list = getProviders();
+  if(list.length===0){
+    await new Promise(r=>setTimeout(r,2000));
+    list = getProviders();
+  }
+  if(list.length===0){
     document.getElementById("walletInfo").innerHTML =
-      "ウォレットが見つかりません。Trust Walletの「探索」からこのページを開いてください。";
+      "プロバイダ0件。下の「診断」ボタンを押して結果を確認してください。";
     return;
   }
+  const eth = list[0][1];
   try{
     await eth.request({method:"wallet_switchEthereumChain",params:[{chainId:BSC_CHAIN_ID}]});
     provider = new ethers.providers.Web3Provider(eth);
@@ -74,7 +98,7 @@ async function connectWallet(){
     signer = provider.getSigner();
     userAddress = await signer.getAddress();
     document.getElementById("walletInfo").innerHTML =
-      "接続済み: <span class='ok'>"+userAddress+"</span>";
+      "接続済み("+list[0][0]+"): <span class='ok'>"+userAddress+"</span>";
     document.getElementById("claimBtn").disabled = false;
   }catch(e){
     document.getElementById("walletInfo").innerHTML = "接続エラー: "+e.message;
