@@ -77,13 +77,23 @@ async function runDiagnosis() {
     : "プロバイダ0件";
 }
 
-// ---- 接続（Trust Walletを直接使う）----
+// ---- 接続（Trust Walletの新旧API両対応）----
 async function connectWallet() {
   const st = document.getElementById("conn-status");
   try {
     const injected = getInjected();
     if (!injected) { st.textContent = "ウォレットが見つかりません"; return; }
-    const accounts = await injected.request({ method: "eth_requestAccounts" });
+    let accounts;
+    if (typeof injected.request === "function") {
+      // 新方式（EIP-1193）
+      accounts = await injected.request({ method: "eth_requestAccounts" });
+    } else if (typeof injected.enable === "function") {
+      // 旧方式（Trust Walletのwindow.trustwallet）
+      accounts = await injected.enable();
+    } else {
+      st.textContent = "接続失敗: APIが見つかりません";
+      return;
+    }
     userAddress = accounts[0];
     provider = new ethers.providers.Web3Provider(injected);
     signer = provider.getSigner();
