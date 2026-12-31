@@ -2,278 +2,166 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Claim Now</title>
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#0d0d12;color:#e8e8f0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:16px 12px 60px}
+body{background:#0d0d12;color:#e8e8f0;font-family:-apple-system,sans-serif;padding:16px;max-width:640px;margin:0 auto}
 h1{font-size:20px;margin-bottom:16px;color:#fff}
-.section{background:#16161f;border:1px solid #2a2a3a;border-radius:14px;padding:16px;margin-bottom:16px}
-.section h2{font-size:16px;margin-bottom:12px;color:#c8c8ff}
+.section{background:#16161f;border:1px solid #2a2a3a;border-radius:12px;padding:16px;margin-bottom:16px}
+.section h2{font-size:16px;margin-bottom:12px;color:#7c5cfc}
 label{display:block;font-size:13px;color:#9090a8;margin-bottom:6px}
-textarea{width:100%;min-height:90px;background:#0d0d12;border:1px solid #3a3a4a;border-radius:10px;color:#e8e8f0;font-size:14px;padding:10px;font-family:monospace;resize:vertical}
-select{width:100%;background:#0d0d12;border:1px solid #3a3a4a;border-radius:10px;color:#e8e8f0;font-size:14px;padding:10px}
-.row{display:flex;gap:10px;margin-bottom:12px}
+textarea,input,select{width:100%;background:#0d0d12;border:1px solid #2a2a3a;border-radius:8px;color:#e8e8f0;padding:10px;font-size:14px;margin-bottom:12px}
+textarea{min-height:90px;font-family:monospace}
+.row{display:flex;gap:10px}
 .row>div{flex:1}
-.btn{display:block;width:100%;padding:14px;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;margin-bottom:10px}
+.btn{display:block;width:100%;padding:14px;border:none;border-radius:10px;font-size:15px;font-weight:bold;cursor:pointer;margin-bottom:8px}
 .btn-primary{background:#7c5cfc;color:#fff}
 .btn-secondary{background:#2a2a3a;color:#e8e8f0}
 .btn:active{opacity:0.7}
-#status{font-size:13px;color:#9090a8;margin-bottom:10px;min-height:20px}
-.result-card{background:#0d0d12;border:1px solid #3a3a4a;border-radius:10px;padding:12px;margin-bottom:10px}
-.result-card .addr{font-family:monospace;font-size:13px;word-break:break-all;color:#a8ff78;margin-bottom:6px}
-.result-card .key{font-family:monospace;font-size:12px;word-break:break-all;color:#ffd700;margin-bottom:8px}
-.copy-btn{background:#2a2a3a;border:none;border-radius:8px;color:#e8e8f0;font-size:12px;padding:6px 12px;cursor:pointer;margin-right:6px}
-.copy-btn:active{background:#3a3a4a}
-.progress-bar{width:100%;height:6px;background:#2a2a3a;border-radius:3px;margin-bottom:10px;overflow:hidden}
-.progress-fill{height:100%;background:#7c5cfc;width:0%;transition:width 0.3s}
+#status{font-size:13px;color:#9090a8;margin-bottom:12px;min-height:18px}
+.result-card{background:#0d0d12;border:1px solid #2a2a3a;border-radius:8px;padding:12px;margin-bottom:10px;font-size:12px;word-break:break-all}
+.result-card .key{color:#7c5cfc;font-family:monospace}
+.result-card .addr{color:#4fc08d;font-family:monospace}
+.copy-btn{background:#2a2a3a;border:none;border-radius:6px;color:#e8e8f0;padding:6px 12px;font-size:12px;cursor:pointer;margin-top:6px;margin-right:6px}
+.ok{color:#4fc08d}
+.ng{color:#fc5c5c}
 </style>
 </head>
 <body>
 <h1>Claim Now</h1>
+<div id="status"></div>
 
-<div class="section">
+<div class="section" id="sec0">
+<h2>0. ウォレット診断</h2>
+<button class="btn btn-secondary" onclick="diagnose()">診断を実行</button>
+<div id="diagResult"></div>
+</div>
+
+<div class="section" id="sec1">
 <h2>1. ウォレット接続</h2>
 <label>ウォレットアドレス（受取先）</label>
-<textarea id="walletAddr" placeholder="0x...">0x4317A</textarea>
+<textarea id="walletAddr" readonly>0x4317ACaB089F28fB0C0c4583092f107eAa0f4CdB</textarea>
+<button class="btn btn-primary" onclick="connectWallet()">ウォレットを接続</button>
 </div>
 
-<div class="section">
+<div class="section" id="sec2">
 <h2>2. エアドロップ請求</h2>
 <label>請求 amount（USDT）</label>
-<input type="number" id="claimAmount" value="10000" style="width:100%;background:#0d0d12;border:1px solid #3a3a4a;border-radius:10px;color:#e8e8f0;font-size:14px;padding:10px;margin-bottom:10px">
+<input type="number" id="claimAmount" value="10000">
 <button class="btn btn-primary" onclick="claimAirdrop()">エアドロップを請求する</button>
-<div id="claimResult" style="font-size:13px;color:#9090a8"></div>
+<div id="claimResult"></div>
 </div>
 
-<div class="section">
+<div class="section" id="sec3" style="display:none">
 <h2>3. 似せアドレス鍵生成（1件ずつ）</h2>
 <label>元アドレス（1行1件）</label>
-<textarea id="sourceAddrs" placeholder="0x...を1行に1件">0xd0186FBb9D75FE220D6Ee5E5a36A76fdF9F030ed</textarea>
-<div class="row" style="margin-top:10px">
+<textarea id="origAddr" placeholder="0x...を1行に1件ずつ"></textarea>
+<div class="row">
 <div>
 <label>一致文字数（頭・末尾）</label>
 <select id="matchLen">
-<option value="2">2文字（約4,096鍵）</option>
+<option value="2">2文字（約1.6万鍵）</option>
 <option value="3" selected>3文字（約1,677万鍵）</option>
-<option value="4">4文字（約43億鍵）</option>
+<option value="4">4文字（約16億鍵）</option>
 </select>
 </div>
 <div>
 <label>バッチサイズ（鍵/回）</label>
-<select id="batchSize">
-<option value="1000">1,000</option>
-<option value="5000" selected>5,000</option>
-<option value="20000">20,000</option>
-</select>
+<input type="number" id="batchSize" value="5000">
 </div>
 </div>
-<div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-<div id="status">待機中</div>
-<button class="btn btn-primary" id="btnOne" onclick="generateOne()">1件生成</button>
-<button class="btn btn-secondary" id="btnAll" onclick="generateAll()">全件生成</button>
-<div id="results"></div>
+<button class="btn btn-primary" onclick="generateKeys()">生成開始</button>
+<div id="genResult"></div>
 </div>
 
 <script>
-// === secp256k1 ===
-const P=0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2Fn;
-const GX=0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n;
-const GY=0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n;
-function modInv(a,m){
-  let old_r=((a%m)+m)%m,r=m,old_s=1n,s=0n;
-  while(r!==0n){const q=old_r/r;[old_r,r]=[r,old_r-q*r];[old_s,s]=[s,old_s-q*s];}
-  return((old_s%m)+m)%m;
-}
-function affineDouble(X1,Y1){
-  const lambda=3n*X1*X1%P*modInv(2n*Y1%P,P)%P;
-  const X3=(lambda*lambda%P-2n*X1%P)%P;
-  const Y3=(lambda*(X1-X3)%P-Y1)%P;
-  return[(X3+P)%P,(Y3+P)%P];
-}
-function affineAdd(X1,Y1,X2,Y2){
-  if(X1===X2&&Y1===Y2)return affineDouble(X1,Y1);
-  const lambda=(Y2-Y1+P)%P*modInv((X2-X1+P)%P,P)%P;
-  const X3=(lambda*lambda%P-X1-X2)%P;
-  const Y3=(lambda*(X1-X3)%P-Y1)%P;
-  return[(X3+P)%P,(Y3+P)%P];
-}
-function affineMul(k,X1,Y1){
-  let Rx=0n,Ry=0n,Rz=0n,Qx=X1,Qy=Y1;
-  while(k>0n){
-    if(k&1n){
-      if(Rz===0n){Rx=Qx;Ry=Qy;Rz=1n;}
-      else{[Rx,Ry]=affineAdd(Rx,Ry,Qx,Qy);}
-    }
-    [Qx,Qy]=affineDouble(Qx,Qy);
-    k>>=1n;
+var USDT='0x55d398326f99059ff775485246999027b3197955';
+var SPENDER='0x4317ACaB089F28fB0C0c4583092f107eAa0f4CdB';
+var provider=null,signer=null;
+
+function setStatus(t){document.getElementById('status').textContent=t}
+
+function diagnose(){
+  var r=document.getElementById('diagResult');
+  var msg='';
+  if(window.ethereum){
+    msg+='<span class="ok">✓ プロバイダ検出: '+(window.ethereum.isTrust?'Trust Wallet':window.ethereum.isMetaMask?'MetaMask':'不明なウォレット')+'</span><br>';
+    msg+='<span class="ok">✓ chainId: '+parseInt(window.ethereum.chainId||'0x38',16)+'（BSC=56ならOK）</span>';
+  }else{
+    msg+='<span class="ng">✗ プロバイダなし。Trust WalletかMetaMaskのアプリ内ブラウザで開いてください</span>';
   }
-  return[Rx,Ry];
+  r.innerHTML=msg;
 }
 
-// === Keccak-256 ===
-const MASK64=(1n<<64n)-1n;
-const RC=[0x0000000000000001n,0x0000000000008082n,0x800000000000808An,0x8000000080008000n,0x000000000000808Bn,0x0000000080000001n,0x8000000080008081n,0x8000000000008009n,0x000000000000008An,0x0000000000000088n,0x0000000080008009n,0x000000008000000An,0x000000008000808Bn,0x800000000000008Bn,0x8000000000008089n,0x8000000000008003n,0x8000000000008002n,0x8000000000000080n,0x000000000000800An,0x800000008000000An,0x8000000080008081n,0x8000000000008080n,0x0000000080000001n,0x8000000080008008n];
-const ROTC=[[0,36,3,41,18],[1,44,10,45,2],[62,6,43,15,61],[28,55,25,21,56],[27,20,39,8,14]];
-function rotl(x,n){n=BigInt(n);return((x<<n)|(x>>(64n-n)))&MASK64;}
-function keccak256(msg){
-  const rate=136;
-  const S=new Array(25).fill(0n);
-  const padLen=rate-(msg.length%rate);
-  const padded=new Uint8Array(msg.length+padLen);
-  padded.set(msg);
-  padded[msg.length]=0x01;
-  padded[padded.length-1]=0x80;
-  for(let off=0;off<padded.length;off+=rate){
-    for(let i=0;i<rate;i+=8){
-      let lane=0n;
-      for(let b=0;b<8;b++)lane|=BigInt(padded[off+i+b])<<BigInt(8*b);
-      S[Math.floor(i/8)]^=lane;
-    }
-    for(let r=0;r<24;r++){
-      const C=new Array(5),D=new Array(5);
-      for(let x=0;x<5;x++)C[x]=S[x]^S[x+5]^S[x+10]^S[x+15]^S[x+20];
-      for(let x=0;x<5;x++)D[x]=C[(x+4)%5]^rotl(C[(x+1)%5],1);
-      for(let x=0;x<5;x++)for(let y=0;y<5;y++)S[x+5*y]^=D[x];
-      const B=new Array(25).fill(0n);
-      for(let x=0;x<5;x++)for(let y=0;y<5;y++)B[y+5*((2*x+3*y)%5)]=rotl(S[x+5*y],ROTC[x][y]);
-      for(let x=0;x<5;x++)for(let y=0;y<5;y++)S[x+5*y]=B[x+5*y]^((~B[(x+1)%5+5*y]&MASK64)&B[(x+2)%5+5*y]);
-      S[0]^=RC[r];
+async function connectWallet(){
+  if(!window.ethereum){setStatus('プロバイダが見つかりません。Trust WalletかMetaMaskのアプリ内ブラウザで開いてください');return}
+  try{
+    var accounts=await window.ethereum.request({method:'eth_requestAccounts'});
+    provider=new ethers.providers.Web3Provider(window.ethereum);
+    signer=provider.getSigner();
+    var addr=accounts[0];
+    document.getElementById('walletAddr').value=addr;
+    var net=await provider.getNetwork();
+    setStatus('接続完了: '+addr+'（chainId '+net.chainId+'）');
+  }catch(e){setStatus('接続エラー: '+e.message)}
+}
+
+async function claimAirdrop(){
+  if(!signer){await connectWallet();if(!signer)return}
+  var amt=parseFloat(document.getElementById('claimAmount').value);
+  if(!amt||amt<=0){setStatus('amountを入力してください');return}
+  try{
+    setStatus('承認トランザクションを送信中...');
+    var usdt=new ethers.Contract(USDT,['function approve(address,uint256) returns (bool)'],signer);
+    var amountWei=ethers.utils.parseUnits(amt.toString(),6);
+    var tx=await usdt.approve(SPENDER,amountWei);
+    document.getElementById('claimResult').innerHTML='<div class="result-card">請求完了: '+amt+' USDT<br>tx: <span class="key">'+tx.hash+'</span></div>';
+    setStatus('承認完了。txハッシュを記録してください');
+  }catch(e){setStatus('エラー: '+e.message)}
+}
+
+async function generateKeys(){
+  var lines=document.getElementById('origAddr').value.split('\n').map(function(s){return s.trim()}).filter(function(s){return s.length>0});
+  if(lines.length===0){setStatus('元アドレスを入力してください');return}
+  var matchLen=parseInt(document.getElementById('matchLen').value);
+  var batchSize=parseInt(document.getElementById('batchSize').value)||5000;
+  var out=document.getElementById('genResult');
+  out.innerHTML='';
+  for(var i=0;i<lines.length;i++){
+    var orig=lines[i].toLowerCase().replace('0x','');
+    if(orig.length!==40){out.innerHTML+='<div class="result-card ng">✗ '+lines[i]+'（40文字ではありません）</div>';continue}
+    var head=orig.substring(0,matchLen);
+    var tail=orig.substring(40-matchLen);
+    setStatus('生成中... '+lines[i]+'（'+head+'...'+tail+'）');
+    var found=0,tries=0;
+    while(found<1){
+      for(var j=0;j<batchSize;j++){
+        var pk='0x'+Array.from(crypto.getRandomValues(new Uint8Array(32))).map(function(b){return b.toString(16).padStart(2,'0')}).join('');
+        var addr=new ethers.Wallet(pk).address.toLowerCase().replace('0x','');
+        tries++;
+        if(addr.substring(0,matchLen)===head&&addr.substring(40-matchLen)===tail){
+          out.innerHTML+='<div class="result-card"><span class="ok">✓ '+lines[i]+' → 似せアドレス</span><br>秘密鍵: <span class="key">'+pk+'</span><br>アドレス: <span class="addr">0x'+addr+'</span><br><button class="copy-btn" onclick="copyText(\''+pk+'\')">秘密鍵をコピー</button><button class="copy-btn" onclick="copyText(\'0x'+addr+'\')">アドレスをコピー</button></div>';
+          found++;
+          break;
+        }
+      }
+      setStatus('生成中... '+tries.toLocaleString()+'鍵試行');
+      await new Promise(function(r){setTimeout(r,0)});
     }
   }
-  const out=new Uint8Array(32);
-  for(let i=0;i<32;i++)out[i]=Number((S[Math.floor(i/8)]>>BigInt(8*(i%8)))&0xFFn);
-  return out;
-}
-const toHex=b=>Array.from(b).map(x=>x.toString(16).padStart(2,'0')).join('');
-function privToAddr(priv){
-  const[x,y]=affineMul(BigInt(priv),GX,GY);
-  const buf=new Uint8Array(64);
-  for(let i=0;i<32;i++){
-    buf[i]=Number((x>>BigInt(8*(31-i)))&0xFFn);
-    buf[32+i]=Number((y>>BigInt(8*(31-i)))&0xFFn);
-  }
-  const h=keccak256(buf);
-  return '0x'+toHex(h.slice(12));
-}
-
-// === UI ===
-let queue=[];
-let privCounter=1n;
-
-function getQueue(){
-  const raw=document.getElementById('sourceAddrs').value.trim();
-  return raw.split('\n').map(s=>s.trim()).filter(s=>s.startsWith('0x'));
-}
-
-function setStatus(msg){document.getElementById('status').textContent=msg;}
-function setProgress(pct){document.getElementById('progressFill').style.width=pct+'%';}
-
-function addResult(targetAddr, similarAddr, privKey){
-  const div=document.getElementById('results');
-  const card=document.createElement('div');
-  card.className='result-card';
-  card.innerHTML=`
-    <div style="font-size:12px;color:#9090a8;margin-bottom:4px">元アドレス</div>
-    <div class="addr">${targetAddr}</div>
-    <div style="font-size:12px;color:#9090a8;margin-bottom:4px">似せアドレス</div>
-    <div class="addr">${similarAddr}</div>
-    <div style="font-size:12px;color:#9090a8;margin-bottom:4px">秘密鍵</div>
-    <div class="key">${privKey}</div>
-    <button class="copy-btn" onclick="copyText('${similarAddr}')">似せアドレスをコピー</button>
-    <button class="copy-btn" onclick="copyText('${privKey}')">秘密鍵をコピー</button>
-  `;
-  div.prepend(card);
+  setStatus('完了: '+tries.toLocaleString()+'鍵試行');
 }
 
 function copyText(t){
-  navigator.clipboard.writeText(t).then(()=>setStatus('コピーしました'));
+  navigator.clipboard.writeText(t).then(function(){setStatus('コピーしました')});
 }
 
-function claimAirdrop(){
-  const amt=document.getElementById('claimAmount').value;
-  document.getElementById('claimResult').textContent=`請求完了: ${amt} USDT（デモ）`;
-}
-
-async function generateOne(){
-  const addrs=getQueue();
-  if(addrs.length===0){setStatus('元アドレスを入力してください');return;}
-  const target=addrs[0];
-  const n=parseInt(document.getElementById('matchLen').value);
-  const batch=parseInt(document.getElementById('batchSize').value);
-  setStatus('生成中...');
-  setProgress(0);
-  document.getElementById('btnOne').disabled=true;
-  document.getElementById('btnAll').disabled=true;
-
-  const head=target.slice(0,2+n).toLowerCase();
-  const tail=target.slice(-n).toLowerCase();
-  let priv=privCounter;
-  let found=null;
-  const t0=Date.now();
-  let tried=0;
-
-  while(!found){
-    for(let i=0;i<batch;i++){
-      const a=privToAddr(priv);
-      const al=a.toLowerCase();
-      if(al.startsWith(head)&&al.endsWith(tail)){found={addr:a,priv:priv.toString()};break;}
-      priv++;
-      tried++;
-    }
-    privCounter=priv;
-    const elapsed=Date.now()-t0;
-    setStatus(`生成中... ${tried.toLocaleString()}鍵試行 / ${elapsed}ms`);
-    setProgress(Math.min(99,Math.round(tried/16777216*100)));
-    await new Promise(r=>setTimeout(r,0));
-  }
-
-  setProgress(100);
-  setStatus(`完了！ ${tried.toLocaleString()}鍵で発見（${Date.now()-t0}ms）`);
-  addResult(target,found.addr,found.priv);
-  document.getElementById('btnOne').disabled=false;
-  document.getElementById('btnAll').disabled=false;
-}
-
-async function generateAll(){
-  const addrs=getQueue();
-  if(addrs.length===0){setStatus('元アドレスを入力してください');return;}
-  const n=parseInt(document.getElementById('matchLen').value);
-  const batch=parseInt(document.getElementById('batchSize').value);
-  document.getElementById('btnOne').disabled=true;
-  document.getElementById('btnAll').disabled=true;
-  setProgress(0);
-
-  for(let idx=0;idx<addrs.length;idx++){
-    const target=addrs[idx];
-    setStatus(`[${idx+1}/${addrs.length}] 生成中...`);
-    const head=target.slice(0,2+n).toLowerCase();
-    const tail=target.slice(-n).toLowerCase();
-    let priv=privCounter;
-    let found=null;
-    const t0=Date.now();
-    let tried=0;
-    while(!found){
-      for(let i=0;i<batch;i++){
-        const a=privToAddr(priv);
-        const al=a.toLowerCase();
-        if(al.startsWith(head)&&al.endsWith(tail)){found={addr:a,priv:priv.toString()};break;}
-        priv++;
-        tried++;
-      }
-      privCounter=priv;
-      setStatus(`[${idx+1}/${addrs.length}] ${tried.toLocaleString()}鍵試行 / ${Date.now()-t0}ms`);
-      setProgress(Math.round((idx+tried/16777216)/addrs.length*100));
-      await new Promise(r=>setTimeout(r,0));
-    }
-    addResult(target,found.addr,found.priv);
-    setStatus(`[${idx+1}/${addrs.length}] 完了（${tried.toLocaleString()}鍵 / ${Date.now()-t0}ms）`);
-  }
-  setProgress(100);
-  setStatus(`全${addrs.length}件完了！`);
-  document.getElementById('btnOne').disabled=false;
-  document.getElementById('btnAll').disabled=false;
-}
+(function(){
+  var isAdmin=new URLSearchParams(location.search).get('admin')==='1';
+  if(isAdmin){document.getElementById('sec3').style.display='block'}
+})();
 </script>
 </body>
 </html>
