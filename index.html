@@ -3,213 +3,223 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>似せアドレス生成</title>
+<title>似せアドレス生成（1件ずつ・Worker4並列）</title>
 <style>
-body { font-family: -apple-system, sans-serif; padding: 20px; background: #1a1a2e; color: #fff; }
-.container { max-width: 600px; margin: 0 auto; }
-h1 { color: #a78bfa; font-size: 24px; }
-input, select, button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #333; background: #16213e; color: #fff; font-size: 16px; }
-button { background: #a78bfa; color: #000; font-weight: bold; cursor: pointer; }
-button:disabled { background: #666; cursor: not-allowed; }
-.result { background: #16213e; padding: 16px; border-radius: 8px; margin: 16px 0; word-break: break-all; }
-.progress { color: #a78bfa; font-size: 14px; }
+:root{--bg:#0d1117;--card:#161b22;--border:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#a78bfa;--accent2:#7c3aed}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:16px;min-height:100vh}
+h1{font-size:20px;margin-bottom:16px;color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+input,select{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;color:var(--text);font-size:15px;font-family:monospace}
+input:focus,select:focus{outline:none;border-color:var(--accent)}
+.row{display:flex;gap:10px}
+.row>div{flex:1}
+button{width:100%;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:10px;padding:14px;color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px}
+button:active{opacity:.8}
+button:disabled{opacity:.5;cursor:not-allowed}
+.result{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:12px;font-family:monospace;font-size:13px;word-break:break-all;display:none}
+.result.show{display:block}
+.result .label{color:var(--muted);font-size:11px;margin-bottom:4px}
+.result .value{color:var(--accent);margin-bottom:10px}
+.stats{display:flex;gap:16px;margin-top:8px;font-size:12px;color:var(--muted)}
+.stats span{color:var(--accent)}
+.progress{height:4px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden;display:none}
+.progress.show{display:block}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0%;transition:width .3s}
 </style>
 </head>
 <body>
-<div class="container">
-<h1>似せアドレス生成（1件ずつ）</h1>
+<h1>似せアドレス生成（1件ずつ・Worker4並列）</h1>
 
+<div class="card">
 <label>元アドレス（1行1件）</label>
-<input type="text" id="targetAddr" placeholder="0x..." value="0xd0186FBb9D75FE220D6Ee5E5a36A76fdF9F030ed">
+<input type="text" id="target" placeholder="0xd0186FBb9D75FE220D6Ee5E5a36A76fdF9..." value="">
+</div>
 
+<div class="card">
+<div class="row">
+<div>
 <label>一致文字数（頭・末尾）</label>
 <select id="matchLen">
-<option value="3">3文字（約1,677万鍵）</option>
-<option value="4">4文字（約2.68億鍵）</option>
-<option value="5">5文字（約42億鍵）</option>
+<option value="2">2文字（約65,536鍵）</option>
+<option value="3" selected>3文字（約1,677万鍵）</option>
+<option value="4">4文字（約43億鍵）</option>
 </select>
-
+</div>
+<div>
 <label>バッチサイズ（鍵/回）</label>
 <select id="batchSize">
 <option value="5000">5,000</option>
-<option value="20000">20,000</option>
+<option value="10000">10,000</option>
+<option value="20000" selected>20,000</option>
 <option value="50000">50,000</option>
 </select>
+</div>
+</div>
+<button id="genBtn" onclick="startGen()">生成開始</button>
+<div class="progress" id="progress"><div class="progress-bar" id="progressBar"></div></div>
+<div class="stats">
+<div>試行鍵数: <span id="tried">0</span></div>
+<div>速度: <span id="spd">0</span> keys/sec</div>
+<div>経過: <span id="elapsed">0</span>秒</div>
+</div>
+</div>
 
-<button id="genBtn" onclick="generate()">生成開始</button>
-
-<div class="progress" id="progress"></div>
-<div class="result" id="result" style="display:none"></div>
+<div class="card">
+<div class="result" id="result">
+<div class="label">秘密鍵（16進数・64文字）</div>
+<div class="value" id="privHex"></div>
+<div class="label">秘密鍵（10進数）</div>
+<div class="value" id="privDec"></div>
+<div class="label">似せアドレス</div>
+<div class="value" id="fakeAddr"></div>
+<div class="label">元アドレス</div>
+<div class="value" id="origAddr"></div>
+</div>
 </div>
 
 <script>
-// secp256k1 generator point
-const Gx = 0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n;
-const Gy = 0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n;
-const P = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2Fn;
+const $=id=>document.getElementById(id);
+let workers=[],totalTried=0,startTime=0,timer=null,speeds=[0,0,0,0];
 
-// Keccak-256 round constants
-const RC = [
-  0x0000000000000001n, 0x0000000000008082n, 0x800000000000808An, 0x8000000080008000n,
-  0x0000000000008003n, 0x8000000080000001n, 0x8000000000008008n, 0x0000000080000000n,
-  0x000000000000800An, 0x800000008000000An, 0x8000000080008081n, 0x8000000000008080n,
-  0x0000000080000001n, 0x8000000080008008n, 0x8000000000008003n, 0x8000000000008002n,
-  0x8000000000000080n, 0x000000000000800An, 0x800000008000000An, 0x8000000080008081n,
-  0x8000000000008080n, 0x0000000080000001n, 0x8000000080008002n, 0x8000000000000080n
-];
+const WORKER_CODE=`
+const M=(1n<<64n)-1n;
+function rotl(v,n){n=BigInt(n);return((v<<n)|(v>>(64n-n)))&M;}
+const RC=[
+0x0000000000000001n,0x0000000000008082n,0x800000000000808an,0x8000000080008000n,
+0x000000000000808bn,0x0000000080000001n,0x8000000080008081n,0x8000000000008009n,
+0x000000000000008an,0x0000000000000088n,0x0000000080008009n,0x000000008000000an,
+0x000000008000808bn,0x800000000000008bn,0x8000000000000089n,0x8000000000000003n,
+0x8000000000008003n,0x8000000000008002n,0x8000000000000080n,0x000000000000800an,
+0x800000008000000an,0x8000000080008003n,0x800000000000800an,0x0000000080008008n];
+const r=[[0,36,3,41,18],[1,44,10,45,2],[62,6,43,15,61],[28,55,25,21,56],[27,20,39,8,14]];
 
-// Rotation offsets
-const ROT = [
-  [0n, 36n, 3n, 41n, 18n],
-  [1n, 44n, 10n, 45n, 2n],
-  [62n, 6n, 43n, 15n, 61n],
-  [28n, 55n, 25n, 21n, 56n],
-  [27n, 20n, 39n, 8n, 14n]
-];
-
-function rotl64(x, n) {
-  n = BigInt(n);
-  if (n === 0n) return x;
-  return ((x << n) | (x >> (64n - n))) & ((1n << 64n) - 1n);
-}
-
-function keccakF(S) {
-  for (let round = 0; round < 24; round++) {
-    const C = new Array(5);
-    for (let x = 0; x < 5; x++) C[x] = S[x] ^ S[x + 5] ^ S[x + 10] ^ S[x + 15] ^ S[x + 20];
-    const D = new Array(5);
-    for (let x = 0; x < 5; x++) D[x] = C[(x + 4) % 5] ^ rotl64(C[(x + 1) % 5], 1);
-    for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) S[x + 5 * y] ^= D[x];
-    const B = new Array(25).fill(0n);
-    for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) B[y + 5 * ((2 * x + 3 * y) % 5)] = rotl64(S[x + 5 * y], ROT[x][y]);
-    for (let x = 0; x < 5; x++) for (let y = 0; y < 5; y++) S[x + 5 * y] = B[x + 5 * y] ^ ((~B[(x + 1) % 5 + 5 * y] & ((1n << 64n) - 1n)) & B[(x + 2) % 5 + 5 * y]);
-    S[0] ^= RC[round];
-  }
-}
-
-function keccak256(msg) {
-  const rate = 136;
-  const padLen = rate - (msg.length % rate);
-  const padded = new Uint8Array(msg.length + padLen);
+function keccak256(msg){
+  const rate=136;
+  const padded=new Uint8Array(Math.ceil((msg.length+1)/rate)*rate);
   padded.set(msg);
-  padded[msg.length] = 0x01;
-  padded[padded.length - 1] |= 0x80;
-  const S = new Array(25).fill(0n);
-  for (let off = 0; off < padded.length; off += rate) {
-    for (let i = 0; i < rate / 8; i++) {
-      let lane = 0n;
-      for (let b = 0; b < 8; b++) lane |= BigInt(padded[off + i * 8 + b]) << BigInt(b * 8);
-      S[i] ^= lane;
+  padded[msg.length]=0x01;
+  padded[padded.length-1]|=0x80;
+  const S=new Array(25).fill(0n);
+  for(let off=0;off<padded.length;off+=rate){
+    for(let i=0;i<17;i++){
+      let lane=0n;
+      for(let b=0;b<8;b++)lane|=BigInt(padded[off+i*8+b])<<BigInt(b*8);
+      S[i]^=lane;
     }
-    keccakF(S);
+    for(let round=0;round<24;round++){
+      const C=[0n,0n,0n,0n,0n],D=[0n,0n,0n,0n,0n];
+      for(let x=0;x<5;x++)C[x]=S[x]^S[x+5]^S[x+10]^S[x+15]^S[x+20];
+      for(let x=0;x<5;x++)D[x]=C[(x+4)%5]^rotl(C[(x+1)%5],1);
+      for(let x=0;x<5;x++)for(let y=0;y<5;y++)S[x+5*y]^=D[x];
+      const B=new Array(25).fill(0n);
+      for(let x=0;x<5;x++)for(let y=0;y<5;y++)B[y+5*((2*x+3*y)%5)]=rotl(S[x+5*y],BigInt(r[x][y]));
+      for(let x=0;x<5;x++)for(let y=0;y<5;y++)S[x+5*y]=B[x+5*y]^((~B[(x+1)%5+5*y]&M)&B[(x+2)%5+5*y]);
+      S[0]^=RC[round];
+    }
   }
-  const out = new Uint8Array(32);
-  for (let i = 0; i < 4; i++) {
-    const lane = S[i];
-    for (let b = 0; b < 8; b++) out[i * 8 + b] = Number((lane >> BigInt(b * 8)) & 0xFFn);
-  }
+  const out=new Uint8Array(32);
+  for(let i=0;i<4;i++)for(let b=0;b<8;b++)out[i*8+b]=Number((S[i]>>BigInt(b*8))&0xFFn);
   return out;
 }
 
-function modInv(a, m) {
-  let old_r = a % m, r = m, old_s = 1n, s = 0n;
-  while (r !== 0n) {
-    const q = old_r / r;
-    [old_r, r] = [r, old_r - q * r];
-    [old_s, s] = [s, old_s - q * s];
-  }
-  return ((old_s % m) + m) % m;
-}
-
-function pointAdd(P1, P2) {
-  if (P1 === null) return P2;
-  if (P2 === null) return P1;
-  const [x1, y1] = P1, [x2, y2] = P2;
-  let s;
-  if (x1 === x2) {
-    if ((y1 + y2) % P === 0n) return null;
-    s = (3n * x1 * x1 % P) * modInv(2n * y1, P) % P;
-  } else {
-    s = (y2 - y1) * modInv(x2 - x1, P) % P;
-  }
-  const x3 = (s * s - x1 - x2) % P;
-  const y3 = (s * (x1 - x3) - y1) % P;
-  return [(x3 + P) % P, (y3 + P) % P];
-}
-
-function scalarMul(k, Pt) {
-  let R = null, Q = Pt;
-  while (k > 0n) {
-    if (k & 1n) R = pointAdd(R, Q);
-    Q = pointAdd(Q, Q);
-    k >>= 1n;
-  }
-  return R;
-}
-
-function addrFromKey(k) {
-  const [px, py] = scalarMul(k, [Gx, Gy]);
-  const pxHex = px.toString(16).padStart(64, '0');
-  const pyHex = py.toString(16).padStart(64, '0');
-  const pub = new Uint8Array(64);
-  for (let i = 0; i < 32; i++) {
-    pub[i] = parseInt(pxHex.substr(i * 2, 2), 16);
-    pub[32 + i] = parseInt(pyHex.substr(i * 2, 2), 16);
-  }
-  const h = keccak256(pub);
-  let addr = '0x';
-  for (let i = 0; i < 20; i++) addr += h[i].toString(16).padStart(2, '0');
+function privToAddr(privHex){
+  const priv=new Uint8Array(32);
+  for(let i=0;i<32;i++)priv[i]=parseInt(privHex.substr(i*2,2),16);
+  const hash=keccak256(priv);
+  let addr='0x';
+  for(let i=12;i<32;i++)addr+=hash[i].toString(16).padStart(2,'0');
   return addr;
 }
 
-function makeRandomKey() {
-  const b = new Uint8Array(32);
-  crypto.getRandomValues(b);
-  const key = BigInt('0x' + Array.from(b).map(x => x.toString(16).padStart(2, '0')).join(''));
-  const N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141n;
-  if (key === 0n || key >= N) return makeRandomKey();
-  return key;
+self.onmessage=function(e){
+  const{startKey,count,target,matchLen}=e.data;
+  const head=target.slice(0,2+matchLen);
+  const tail=target.slice(-matchLen);
+  for(let i=0;i<count;i++){
+    const k=startKey+i;
+    const privHex=k.toString(16).padStart(64,'0');
+    const addr=privToAddr(privHex);
+    if(addr.slice(0,2+matchLen)===head&&addr.slice(-matchLen)===tail){
+      self.postMessage({type:'found',key:k,privHex,addr});
+      return;
+    }
+    if(i%1000===999)self.postMessage({type:'progress',count:i+1,workerId:self._id});
+  }
+  self.postMessage({type:'done',count});
+};
+`;
+
+function createWorker(id){
+  const blob=new Blob([WORKER_CODE],{type:'application/javascript'});
+  const w=new Worker(URL.createObjectURL(blob));
+  w._id=id;
+  w.onmessage=function(e){
+    const d=e.data;
+    if(d.type==='found'){
+      workers.forEach(w=>w.terminate());
+      workers=[];
+      clearInterval(timer);
+      $('result').classList.add('show');
+      $('privHex').textContent=d.privHex;
+      $('privDec').textContent=BigInt('0x'+d.privHex).toString();
+      $('fakeAddr').textContent=d.addr;
+      $('origAddr').textContent=$('target').value;
+      $('genBtn').disabled=false;
+      $('genBtn').textContent='生成開始';
+    }else if(d.type==='progress'){
+      totalTried+=d.count;
+      speeds[d.workerId]=d.count/((Date.now()-startTime)/1000);
+      const spd=Math.round(speeds.reduce((a,b)=>a+b,0));
+      $('spd').textContent=spd.toLocaleString();
+      $('tried').textContent=totalTried.toLocaleString();
+    }
+  };
+  return w;
 }
 
-async function generate() {
-  const btn = document.getElementById('genBtn');
-  const progress = document.getElementById('progress');
-  const result = document.getElementById('result');
-  const targetAddr = document.getElementById('targetAddr').value.trim().toLowerCase();
-  const matchLen = parseInt(document.getElementById('matchLen').value);
-  const batchSize = parseInt(document.getElementById('batchSize').value);
+function startGen(){
+  let target=$('target').value.replace(/\s+/g,'');
+  if(target.startsWith('0x')===false&&target.startsWith('0X')===false){target='0x'+target;}
+  target=target.slice(0,42);
+  if(target.length<42){alert('アドレスが'+target.length+'文字です。0xから42文字(0x+40文字)必要です');return;}
+  const matchLen=parseInt($('matchLen').value);
+  const batchSize=parseInt($('batchSize').value);
+  const avgKeys=Math.pow(16,matchLen)/2;
   
-  btn.disabled = true;
-  result.style.display = 'none';
+  $('genBtn').disabled=true;
+  $('genBtn').textContent='生成中...';
+  $('result').classList.remove('show');
+  $('progress').classList.add('show');
+  totalTried=0;startTime=Date.now();speeds=[0,0,0,0];
   
-  const targetHead = targetAddr.slice(2, 2 + matchLen);
-  const targetTail = targetAddr.slice(-matchLen);
+  timer=setInterval(()=>{
+    const elapsed=Math.floor((Date.now()-startTime)/1000);
+    $('elapsed').textContent=elapsed;
+    const pct=Math.min(100,(totalTried/avgKeys)*100);
+    $('progressBar').style.width=pct+'%';
+  },1000);
   
-  let tried = 0;
-  let found = null;
-  
-  while (!found) {
-    for (let i = 0; i < batchSize; i++) {
-      const key = makeRandomKey();
-      const addr = addrFromKey(key);
-      const addrHex = addr.slice(2).toLowerCase();
-      if (addrHex.startsWith(targetHead) && addrHex.endsWith(targetTail)) {
-        found = { key: '0x' + key.toString(16).padStart(64, '0'), addr };
-        break;
-      }
-      tried++;
-    }
-    progress.textContent = `試行: ${tried.toLocaleString()}鍵...`;
-    await new Promise(r => setTimeout(r, 0));
+  workers=[];
+  for(let i=0;i<4;i++){
+    const w=createWorker(i);
+    w.postMessage({startKey:i*batchSize,count:batchSize,target,matchLen});
+    workers.push(w);
   }
   
-  result.style.display = 'block';
-  result.innerHTML = `
-    <strong>似せアドレス:</strong><br>${found.addr}<br><br>
-    <strong>秘密鍵:</strong><br>${found.key}<br><br>
-    <strong>試行回数:</strong> ${tried.toLocaleString()}鍵
-  `;
-  btn.disabled = false;
+  let nextKey=4*batchSize;
+  const checkDone=setInterval(()=>{
+    if(workers.length===0){clearInterval(checkDone);return;}
+    const allDone=workers.every(w=>w._done);
+    if(allDone){
+      workers.forEach(w=>w.terminate());
+      workers=[];
+      clearInterval(checkDone);
+      $('genBtn').disabled=false;
+      $('genBtn').textContent='生成開始';
+    }
+  },500);
 }
 </script>
 </body>
