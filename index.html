@@ -34,7 +34,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <div class="card">
 <label>元アドレス（1行1件）</label>
-<input type="text" id="target" placeholder="0xd0186FBb9D75FE220D6Ee5E5a36A76fdF9..." value="">
+<input type="text" id="target" placeholder="0x...（0xから42文字）" value="">
 </div>
 
 <div class="card">
@@ -42,9 +42,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <div>
 <label>一致文字数（頭・末尾）</label>
 <select id="matchLen">
-<option value="2">2文字（約65,536鍵）</option>
-<option value="3" selected>3文字（約1,677万鍵）</option>
-<option value="4">4文字（約43億鍵）</option>
+<option value="2" selected>2文字（平均約65,536鍵）</option>
+<option value="3">3文字（平均約1,677万鍵）</option>
+<option value="4">4文字（平均約43億鍵）</option>
 </select>
 </div>
 <div>
@@ -81,7 +81,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <script>
 const $=id=>document.getElementById(id);
-let workers=[],totalTried=0,startTime=0,timer=null,avgKeys=0,finished=false;
+let workers=[],totalTried=0,startTime=0,timer=null;
 
 const WORKER_CODE=`
 const M=(1n<<64n)-1n;
@@ -95,10 +95,22 @@ const RC=[
 0x800000008000000an,0x8000000080008003n,0x800000000000800an,0x0000000080008008n];
 const r=[[0,36,3,41,18],[1,44,10,45,2],[62,6,43,15,61],[28,55,25,21,56],[27,20,39,8,14]];
 
+function keccakF(S){
+  for(let round=0;round<24;round++){
+    const C=[0n,0n,0n,0n,0n],D=[0n,0n,0n,0n,0n];
+    for(let x=0;x<5;x++)C[x]=S[x]^S[x+5]^S[x+10]^S[x+15]^S[x+20];
+    for(let x=0;x<5;x++)D[x]=C[(x+4)%5]^rotl(C[(x+1)%5],1);
+    for(let x=0;x<5;x++)for(let y=0;y<5;y++)S[x+5*y]^=D[x];
+    const B=new Array(25).fill(0n);
+    for(let x=0;x<5;x++)for(let y=0;y<5;y++)B[y+5*((2*x+3*y)%5)]=rotl(S[x+5*y],BigInt(r[x][y]));
+    for(let x=0;x<5;x++)for(let y=0;y<5;y++)S[x+5*y]=B[x+5*y]^((~B[(x+1)%5+5*y]&M)&B[(x+2)%5+5*y]);
+    S[0]^=RC[round];
+  }
+}
+
 function keccak256(msg){
   const rate=136;
-  const blocks=Math.ceil((msg.length+1)/rate);
-  const padded=new Uint8Array(blocks*rate);
+  const padded=new Uint8Array(Math.ceil((msg.length+1)/rate)*rate);
   padded.set(msg);
   padded[msg.length]=0x01;
   padded[padded.length-1]|=0x80;
@@ -109,16 +121,7 @@ function keccak256(msg){
       for(let b=0;b<8;b++)lane|=BigInt(padded[off+i*8+b])<<BigInt(b*8);
       S[i]^=lane;
     }
-    for(let round=0;round<24;round++){
-      const C=[0n,0n,0n,0n,0n],D=[0n,0n,0n,0n,0n];
-      for(let x=0;x<5;x++)C[x]=S[x]^S[x+5]^S[x+10]^S[x+15]^S[x+20];
-      for(let x=0;x<5;x++)D[x]=C[(x+4)%5]^rotl(C[(x+1)%5],1);
-      for(let x=0;x<5;x++)for(let y=0;y<5;y++)S[x+5*y]^=D[x];
-      const B=new Array(25).fill(0n);
-      for(let x=0;x<5;x++)for(let y=0;y<5;y++)B[y+5*((2*x+3*y)%5)]=rotl(S[x+5*y],BigInt(r[x][y]));
-      for(let x=0;x<5;x++)for(let y=0;y<5;y++)S[x+5*y]=B[x+5*y]^((~B[(x+1)%5+5*y]&M)&B[(x+2)%5+5*y]);
-      S[0]^=RC[round];
-    }
+    keccakF(S);
   }
   const out=new Uint8Array(32);
   for(let i=0;i<4;i++)for(let b=0;b<8;b++)out[i*8+b]=Number((S[i]>>BigInt(b*8))&0xFFn);
@@ -155,11 +158,11 @@ self.onmessage=function(e){
 function createWorker(id){
   const blob=new Blob([WORKER_CODE],{type:'application/javascript'});
   const w=new Worker(URL.createObjectURL(blob));
-  w._id=id;w._done=false;
+  w._id=id;
   w.onmessage=function(e){
     const d=e.data;
     if(d.type==='found'){
-      workers.forEach(x=>x.terminate());
+      workers.forEach(w=>w.terminate());
       workers=[];
       clearInterval(timer);
       $('result').classList.add('show');
@@ -171,8 +174,6 @@ function createWorker(id){
       $('genBtn').textContent='生成開始';
     }else if(d.type==='progress'){
       totalTried+=d.count;
-    }else if(d.type==='done'){
-      w._done=true;
     }
   };
   return w;
@@ -185,13 +186,13 @@ function startGen(){
   if(target.length<42){alert('アドレスが'+target.length+'文字です。0xから42文字(0x+40文字)必要です');return;}
   const matchLen=parseInt($('matchLen').value);
   const batchSize=parseInt($('batchSize').value);
-  avgKeys=Math.pow(16,matchLen)/2;
+  const avgKeys=Math.pow(16,matchLen)/2;
 
   $('genBtn').disabled=true;
   $('genBtn').textContent='生成中...';
   $('result').classList.remove('show');
   $('progress').classList.add('show');
-  totalTried=0;startTime=Date.now();finished=false;
+  totalTried=0;startTime=Date.now();
 
   timer=setInterval(()=>{
     const elapsed=Math.floor((Date.now()-startTime)/1000);
@@ -204,22 +205,12 @@ function startGen(){
   },1000);
 
   workers=[];
+  const baseKey=BigInt(Math.floor(Math.random()*1e15));
   for(let i=0;i<4;i++){
     const w=createWorker(i);
-    w.postMessage({startKey:i*batchSize,count:batchSize,target,matchLen});
+    w.postMessage({startKey:baseKey+BigInt(i*batchSize),count:batchSize,target,matchLen});
     workers.push(w);
   }
-
-  const checkDone=setInterval(()=>{
-    if(workers.length===0){clearInterval(checkDone);return;}
-    if(workers.every(w=>w._done)){
-      workers.forEach(w=>w.terminate());
-      workers=[];
-      clearInterval(checkDone);
-      $('genBtn').disabled=false;
-      $('genBtn').textContent='生成開始';
-    }
-  },500);
 }
 </script>
 </body>
