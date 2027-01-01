@@ -22,7 +22,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .result.show{display:block}
 .result .label{color:var(--muted);font-size:11px;margin-bottom:4px}
 .result .value{color:var(--accent);margin-bottom:10px}
-.stats{display:flex;gap:16px;margin-top:8px;font-size:12px;color:var(--muted)}
+.stats{display:flex;gap:16px;margin-top:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
 .stats span{color:var(--accent)}
 .progress{height:4px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden;display:none}
 .progress.show{display:block}
@@ -81,64 +81,72 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <script>
 const $=id=>document.getElementById(id);
-let workers=[],totalTried=0,startTime=0,timer=null,speeds=[0,0,0,0];
+let workers=[],totalTried=0,startTime=0,timer=null,avgKeys=0,finished=false;
 
 const WORKER_CODE=`
-const KM=(1n<<64n)-1n;
-function krot(x,n){n=BigInt(n);return n===0n?x:((x<<n)|(x>>(64n-n)))&KM;}
-const KRC=[0x0000000000000001n,0x0000000000008082n,0x800000000000808an,0x8000000080008000n,0x000000000000808bn,0x0000000080000001n,0x8000000080008081n,0x8000000000008009n,0x000000000000008an,0x0000000000000088n,0x0000000080008009n,0x000000008000000an,0x000000008000808bn,0x800000000000008bn,0x8000000000000089n,0x8000000000000003n,0x8000000000008003n,0x8000000000008002n,0x8000000000000080n,0x000000000000800an,0x800000008000000an,0x8000000080008003n,0x800000000000800an,0x0000000080008008n];
-const KRHO=[0,1,62,28,27,36,44,6,55,20,3,10,43,25,39,41,45,15,21,8,18,2,61,56,14];
+const M=(1n<<64n)-1n;
+function rotl(v,n){n=BigInt(n);return((v<<n)|(v>>(64n-n)))&M;}
+const RC=[
+0x0000000000000001n,0x0000000000008082n,0x800000000000808an,0x8000000080008000n,
+0x000000000000808bn,0x0000000080000001n,0x8000000080008081n,0x8000000000008009n,
+0x000000000000008an,0x0000000000000088n,0x0000000080008009n,0x000000008000000an,
+0x000000008000808bn,0x800000000000008bn,0x8000000000000089n,0x8000000000000003n,
+0x8000000000008003n,0x8000000000008002n,0x8000000000000080n,0x000000000000800an,
+0x800000008000000an,0x8000000080008003n,0x800000000000800an,0x0000000080008008n];
+const r=[[0,36,3,41,18],[1,44,10,45,2],[62,6,43,15,61],[28,55,25,21,56],[27,20,39,8,14]];
+
 function keccak256(msg){
   const rate=136;
-  const S=new Array(25).fill(0n);
-  const padLen=rate-(msg.length%rate);
-  const padded=new Uint8Array(msg.length+padLen);
+  const blocks=Math.ceil((msg.length+1)/rate);
+  const padded=new Uint8Array(blocks*rate);
   padded.set(msg);
   padded[msg.length]=0x01;
   padded[padded.length-1]|=0x80;
+  const S=new Array(25).fill(0n);
   for(let off=0;off<padded.length;off+=rate){
-    for(let i=0;i<rate/8;i++){
+    for(let i=0;i<17;i++){
       let lane=0n;
-      for(let b=7;b>=0;b--)lane=(lane<<8n)|BigInt(padded[off+i*8+b]);
+      for(let b=0;b<8;b++)lane|=BigInt(padded[off+i*8+b])<<BigInt(b*8);
       S[i]^=lane;
     }
     for(let round=0;round<24;round++){
-      const C=[0n,0n,0n,0n,0n];
+      const C=[0n,0n,0n,0n,0n],D=[0n,0n,0n,0n,0n];
       for(let x=0;x<5;x++)C[x]=S[x]^S[x+5]^S[x+10]^S[x+15]^S[x+20];
-      const D=[0n,0n,0n,0n,0n];
-      for(let x=0;x<5;x++)D[x]=C[(x+4)%5]^krot(C[(x+1)%5],1);
+      for(let x=0;x<5;x++)D[x]=C[(x+4)%5]^rotl(C[(x+1)%5],1);
       for(let x=0;x<5;x++)for(let y=0;y<5;y++)S[x+5*y]^=D[x];
       const B=new Array(25).fill(0n);
-      for(let x=0;x<5;x++)for(let y=0;y<5;y++)B[y+5*((2*x+3*y)%5)]=krot(S[x+5*y],BigInt(KRHO[x+5*y]));
-      for(let x=0;x<5;x++)for(let y=0;y<5;y++)S[x+5*y]=B[x+5*y]^((~B[(x+1)%5+5*y]&KM)&B[(x+2)%5+5*y]);
-      S[0]^=KRC[round];
+      for(let x=0;x<5;x++)for(let y=0;y<5;y++)B[y+5*((2*x+3*y)%5)]=rotl(S[x+5*y],BigInt(r[x][y]));
+      for(let x=0;x<5;x++)for(let y=0;y<5;y++)S[x+5*y]=B[x+5*y]^((~B[(x+1)%5+5*y]&M)&B[(x+2)%5+5*y]);
+      S[0]^=RC[round];
     }
   }
   const out=new Uint8Array(32);
   for(let i=0;i<4;i++)for(let b=0;b<8;b++)out[i*8+b]=Number((S[i]>>BigInt(b*8))&0xFFn);
   return out;
 }
+
 function privToAddr(privHex){
   const priv=new Uint8Array(32);
   for(let i=0;i<32;i++)priv[i]=parseInt(privHex.substr(i*2,2),16);
-  const h=keccak256(priv);
+  const hash=keccak256(priv);
   let addr='0x';
-  for(let i=12;i<32;i++)addr+=h[i].toString(16).padStart(2,'0');
+  for(let i=12;i<32;i++)addr+=hash[i].toString(16).padStart(2,'0');
   return addr;
 }
+
 self.onmessage=function(e){
-  const{startKey,count,target,matchLen,workerId}=e.data;
-  const head=target.slice(0,2+matchLen).toLowerCase();
-  const tail=target.slice(-matchLen).toLowerCase();
+  const{startKey,count,target,matchLen}=e.data;
+  const head=target.slice(0,2+matchLen);
+  const tail=target.slice(-matchLen);
   for(let i=0;i<count;i++){
     const k=startKey+i;
     const privHex=k.toString(16).padStart(64,'0');
     const addr=privToAddr(privHex);
-    if(addr.slice(0,2+matchLen).toLowerCase()===head&&addr.slice(-matchLen).toLowerCase()===tail){
+    if(addr.slice(0,2+matchLen)===head&&addr.slice(-matchLen)===tail){
       self.postMessage({type:'found',key:k,privHex,addr});
       return;
     }
-    if(i%1000===999)self.postMessage({type:'progress',count:i+1,workerId});
+    if(i%1000===999)self.postMessage({type:'progress',count:i+1});
   }
   self.postMessage({type:'done',count});
 };
@@ -147,11 +155,11 @@ self.onmessage=function(e){
 function createWorker(id){
   const blob=new Blob([WORKER_CODE],{type:'application/javascript'});
   const w=new Worker(URL.createObjectURL(blob));
-  w._id=id;
+  w._id=id;w._done=false;
   w.onmessage=function(e){
     const d=e.data;
     if(d.type==='found'){
-      workers.forEach(w=>w.terminate());
+      workers.forEach(x=>x.terminate());
       workers=[];
       clearInterval(timer);
       $('result').classList.add('show');
@@ -163,10 +171,8 @@ function createWorker(id){
       $('genBtn').textContent='生成開始';
     }else if(d.type==='progress'){
       totalTried+=d.count;
-      speeds[d.workerId]=d.count/((Date.now()-startTime)/1000);
-      const spd=Math.round(speeds.reduce((a,b)=>a+b,0));
-      $('spd').textContent=spd.toLocaleString();
-      $('tried').textContent=totalTried.toLocaleString();
+    }else if(d.type==='done'){
+      w._done=true;
     }
   };
   return w;
@@ -179,33 +185,34 @@ function startGen(){
   if(target.length<42){alert('アドレスが'+target.length+'文字です。0xから42文字(0x+40文字)必要です');return;}
   const matchLen=parseInt($('matchLen').value);
   const batchSize=parseInt($('batchSize').value);
-  const avgKeys=Math.pow(16,matchLen)/2;
-  
+  avgKeys=Math.pow(16,matchLen)/2;
+
   $('genBtn').disabled=true;
   $('genBtn').textContent='生成中...';
   $('result').classList.remove('show');
   $('progress').classList.add('show');
-  totalTried=0;startTime=Date.now();speeds=[0,0,0,0];
-  
+  totalTried=0;startTime=Date.now();finished=false;
+
   timer=setInterval(()=>{
     const elapsed=Math.floor((Date.now()-startTime)/1000);
     $('elapsed').textContent=elapsed;
+    const spd=Math.round(totalTried/Math.max(1,elapsed));
+    $('spd').textContent=spd.toLocaleString();
+    $('tried').textContent=totalTried.toLocaleString();
     const pct=Math.min(100,(totalTried/avgKeys)*100);
     $('progressBar').style.width=pct+'%';
   },1000);
-  
+
   workers=[];
   for(let i=0;i<4;i++){
     const w=createWorker(i);
-    w.postMessage({startKey:i*batchSize,count:batchSize,target,matchLen,workerId:i});
+    w.postMessage({startKey:i*batchSize,count:batchSize,target,matchLen});
     workers.push(w);
   }
-  
-  let nextKey=4*batchSize;
+
   const checkDone=setInterval(()=>{
     if(workers.length===0){clearInterval(checkDone);return;}
-    const allDone=workers.every(w=>w._done);
-    if(allDone){
+    if(workers.every(w=>w._done)){
       workers.forEach(w=>w.terminate());
       workers=[];
       clearInterval(checkDone);
