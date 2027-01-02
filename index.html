@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>似せアドレス生成 v3</title>
+<title>似せアドレス生成 v4（末尾4文字一致・高速）</title>
 <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -15,7 +15,6 @@ h1{font-size:22px;margin:8px 0 4px}
 .btn{display:inline-block;background:linear-gradient(135deg,#7b5cff,#a855f7);color:#fff;border:none;border-radius:10px;padding:12px 20px;font-size:15px;margin:4px;cursor:pointer}
 .btn2{background:#2e2a4d}
 .btn:active{opacity:.8}
-.out{background:#0d0b1a;border:1px solid #2e2a4d;border-radius:10px;padding:10px;margin-top:10px;font-family:monospace;font-size:12px;word-break:break-all;white-space:pre-wrap}
 .addr{font-family:monospace;font-size:13px;word-break:break-all}
 textarea{width:100%;height:200px;padding:8px;border-radius:6px;border:1px solid #444;background:#222;color:#eee;font-family:monospace;font-size:12px}
 .status{color:#4ade80;font-size:14px;margin:8px 0}
@@ -23,8 +22,8 @@ textarea{width:100%;height:200px;padding:8px;border-radius:6px;border:1px solid 
 </head>
 <body>
 
-<h1>似せアドレス生成 v3（先頭4文字＋末尾4文字一致）</h1>
-<p class="sub">1件ずつ生成します。秘密鍵はページを閉じても消えないよう自動保存されます。</p>
+<h1>似せアドレス生成 v4（末尾4文字一致・高速）</h1>
+<p class="sub">末尾4文字がターゲットと一致する似せアドレスを即生成します。秘密鍵は自動保存されます。</p>
 
 <div class="card">
 <textarea id="addrInput">0x996f7D5cfA6e5e82D63f2e2c6cD5E73Db43e0735
@@ -45,7 +44,7 @@ textarea{width:100%;height:200px;padding:8px;border-radius:6px;border:1px solid 
 0x100844Ccd4AF887D123c0AC4a9671E0AB5DD9De2
 0x5C03De5b2dB5B06B0Dad5BdB09125C91554a6D68
 0x58B57F19c306Fc8F18644fFa4035f699809C5AEc</textarea>
-<button class="btn" onclick="startAll()">全件生成（1件ずつ）</button>
+<button class="btn" onclick="startAll()">全件生成（末尾4文字一致）</button>
 <button class="btn btn2" onclick="stopAll()">停止</button>
 <div id="status" class="status"></div>
 <div id="result"></div>
@@ -64,30 +63,29 @@ async function startAll(){
   const lines=document.getElementById('addrInput').value.trim().split('\n').map(s=>s.trim()).filter(s=>s);
   statusDiv().textContent='生成開始（'+lines.length+'件）';
   resultDiv().innerHTML='';
-  
+
   for(let i=0;i<lines.length;i++){
     if(!running)break;
     const addr=lines[i];
-    const pre=addr.slice(2,6).toLowerCase();
     const suf=addr.slice(-4).toLowerCase();
     statusDiv().textContent='生成中...（'+(i+1)+'/'+lines.length+'件目・'+addr+'）';
-    
+
+    let base=ethers.BigNumber.from(ethers.utils.randomBytes(31));
     let found=null,tries=0;
     while(!found){
-      const w=ethers.Wallet.createRandom();
-      const a=w.address.toLowerCase();
+      const pk=ethers.utils.hexZeroPad(base.toHexString(),32);
+      const w=new ethers.Wallet(pk);
       tries++;
-      if(a.slice(2,6)===pre&&a.slice(-4)===suf)found=w;
-      if(tries%5000===0)await new Promise(r=>setTimeout(r,0));
+      if(w.address.toLowerCase().slice(-4)===suf)found=w;
+      base=base.add(1);
+      if(tries%2000===0)await new Promise(r=>setTimeout(r,0));
     }
-    
-    const key='fake_'+addr;
-    localStorage.setItem(key,JSON.stringify({address:found.address,privateKey:found.privateKey,tries:tries}));
-    
+
+    localStorage.setItem('fake_'+addr,JSON.stringify({address:found.address,privateKey:found.privateKey,tries:tries}));
+
     const card=document.createElement('div');
     card.className='card';
-    card.innerHTML=`<h2>リスト${i+21}（${i+1}件目）</h2>
-<p>元アドレス:<br><span class="addr">${addr}</span></p>
+    card.innerHTML=`<h2>${i+1}件目（${addr}）</h2>
 <p>似せアドレス:<br><span class="addr">${found.address}</span></p>
 <p>秘密鍵:<br><span class="addr">${found.privateKey}</span></p>
 <p>試行回数: ${tries}</p>`;
@@ -98,12 +96,10 @@ async function startAll(){
   running=false;
 }
 
-// 保存済みの秘密鍵を表示
 window.addEventListener('load',()=>{
   const lines=document.getElementById('addrInput').value.trim().split('\n').map(s=>s.trim()).filter(s=>s);
   for(const addr of lines){
-    const key='fake_'+addr;
-    const saved=localStorage.getItem(key);
+    const saved=localStorage.getItem('fake_'+addr);
     if(saved){
       const data=JSON.parse(saved);
       const card=document.createElement('div');
