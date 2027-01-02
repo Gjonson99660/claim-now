@@ -67,7 +67,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </div>
 
 <script>
-const $=id=>document.getElementById(id);
+
 const MASK=(1n<<64n)-1n;
 function rotl(v,n){n=BigInt(n);if(n===0n)return v;return((v<<n)|(v>>(64n-n)))&MASK;}
 const RC=[
@@ -75,16 +75,23 @@ const RC=[
 0x000000000000808bn,0x0000000080000001n,0x8000000080008081n,0x8000000000008009n,
 0x000000000000008an,0x0000000000000088n,0x0000000080008009n,0x000000008000000an,
 0x000000008000808bn,0x800000000000008bn,0x8000000000000089n,0x8000000000000003n,
-0x8000000000008003n,0x8000000000008002n,0x8000000000008000n,0x0000000000008008n
+0x8000000000008003n,0x8000000000008002n,0x8000000000008000n,0x0000000000008008n,
+0x000000008000000an,0x800000008000000an,0x8000000080008081n,0x8000000000008080n
 ];
-const R=[[0n,1n,62n,28n,27n],[36n,44n,6n,55n,20n],[3n,10n,43n,25n,39n],[41n,45n,15n,21n,8n],[18n,2n,61n,56n,14n]];
+const ROT=[
+[0n,36n,3n,41n,18n],
+[1n,44n,10n,45n,2n],
+[62n,6n,43n,15n,61n],
+[28n,55n,25n,21n,56n],
+[27n,20n,39n,8n,14n]
+];
 function keccakf(A){
   const C=new Array(5),D=new Array(5),B=new Array(25);
   for(let r=0;r<24;r++){
     for(let x=0;x<5;x++)C[x]=A[x]^A[x+5]^A[x+10]^A[x+15]^A[x+20];
     for(let x=0;x<5;x++)D[x]=C[(x+4)%5]^rotl(C[(x+1)%5],1);
     for(let x=0;x<5;x++)for(let y=0;y<5;y++)A[x+5*y]^=D[x];
-    for(let x=0;x<5;x++)for(let y=0;y<5;y++)B[y+5*((2*x+3*y)%5)]=rotl(A[x+5*y],R[x][y]);
+    for(let x=0;x<5;x++)for(let y=0;y<5;y++)B[y+5*((2*x+3*y)%5)]=rotl(A[x+5*y],ROT[x][y]);
     for(let x=0;x<5;x++)for(let y=0;y<5;y++)A[x+5*y]=B[x+5*y]^((~B[(x+1)%5+5*y])&B[(x+2)%5+5*y]);
     A[0]^=RC[r];
   }
@@ -105,9 +112,7 @@ function keccak256(msg){
     keccakf(A);
   }
   const out=new Uint8Array(32);
-  for(let i=0;i<4;i++){
-    for(let j=0;j<8;j++)out[i*8+j]=Number((A[i]>>BigInt(j*8))&0xffn);
-  }
+  for(let i=0;i<4;i++)for(let j=0;j<8;j++)out[i*8+j]=Number((A[i]>>BigInt(j*8))&0xffn);
   return out;
 }
 const P=0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2Fn;
@@ -150,6 +155,8 @@ function privToAddr(k){
   const h=keccak256(bytes);
   return '0x'+Array.from(h.slice(12)).map(b=>b.toString(16).padStart(2,'0')).join('');
 }
+
+const $=id=>document.getElementById(id);
 function startGen(){
   let target=$('target').value.trim();
   if(!target.startsWith('0x'))target='0x'+target;
