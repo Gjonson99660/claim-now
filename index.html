@@ -3,44 +3,51 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>似せアドレス生成 v2</title>
+<title>似せアドレス生成 v3</title>
 <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,sans-serif;padding:16px;background:#0d0d1a;color:#eee}
-h1{font-size:20px;margin:8px 0;color:#8ab4f8}
-.sub{color:#a89ec9;font-size:13px;margin-bottom:14px}
-.card{background:#1a1730;border:1px solid #2e2a4d;border-radius:14px;padding:14px;margin:12px 0}
-.addr{font-family:monospace;font-size:12px;word-break:break-all}
-button{background:linear-gradient(135deg,#7b5cff,#a855f7);color:#fff;border:none;border-radius:10px;padding:12px 20px;font-size:15px;margin:4px;cursor:pointer}
-textarea{width:100%;height:180px;padding:8px;border-radius:6px;border:1px solid #444;background:#222;color:#eee;font-family:monospace;font-size:12px}
-#status{font-size:13px;color:#ffd479;margin:8px 0}
-.ok{color:#8f8}
+body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:16px;background:#0d0d1a;color:#eee}
+h1{font-size:22px;margin:8px 0 4px}
+.sub{color:#a89ec9;font-size:13px;margin-bottom:16px}
+.card{background:#1a1730;border:1px solid #2e2a4d;border-radius:14px;padding:16px;margin:12px 0}
+.card h2{font-size:16px;margin-bottom:12px;color:#c9c2ee}
+.btn{display:inline-block;background:linear-gradient(135deg,#7b5cff,#a855f7);color:#fff;border:none;border-radius:10px;padding:12px 20px;font-size:15px;margin:4px;cursor:pointer}
+.btn2{background:#2e2a4d}
+.btn:active{opacity:.8}
+.out{background:#0d0b1a;border:1px solid #2e2a4d;border-radius:10px;padding:10px;margin-top:10px;font-family:monospace;font-size:12px;word-break:break-all;white-space:pre-wrap}
+.addr{font-family:monospace;font-size:13px;word-break:break-all}
+textarea{width:100%;height:200px;padding:8px;border-radius:6px;border:1px solid #444;background:#222;color:#eee;font-family:monospace;font-size:12px}
+.status{color:#4ade80;font-size:14px;margin:8px 0}
 </style>
 </head>
 <body>
-<h1>似せアドレス生成 v2（先頭4文字＋末尾4文字一致）</h1>
+
+<h1>似せアドレス生成 v3（先頭4文字＋末尾4文字一致）</h1>
 <p class="sub">1件ずつ生成します。秘密鍵はページを閉じても消えないよう自動保存されます。</p>
 
 <div class="card">
-<textarea id="addrInput">0xF0a949d3D93B833C183a27Ee067165B6F2C9625e
-0x5dF3e9Ef9493D6d7Db25489b03C3b0beAf5c4bB0
-0xBC35a4148795C2b735a39669Ec352698f69D17f1
-0x172fcD41E0913e95784454622d1c3724f546f849
-0x284F28915D67728c4FB87219c842E5d518aA49b5
-0x0f51b7246aAFbCe424F09eEa653B3ad392D21Ca7
-0x7e59e1fb5cb8C809227C65D546ec0881E3e2d2B5
-0x76801132a22801640284Cd67F7DD41fED2926B6a
-0x415F510044598eeF5caA991dBb5843E75C9749aF
-0xFB40e8bA9Af89a5891071f49f77B0Db8f3A261b1
-0xD0e226f674bBf064f54aB47F42473fF80DB98CBA
-0x36696169C63e42cd08ce11f5deeBbCeBae652050
-0x6fe9E9de56356F7eDBfcBB29FAB7cd69471a4869
-0xEF1d4c59125611277E8AC18034e1D9736187c122
-0x2FBA633d7b9bFe947CFa7D2d86aeF05014B41024</textarea>
-<button onclick="startAll()">全件生成（1件ずつ）</button>
-<button onclick="stopAll()" style="background:#2e2a4d">停止</button>
-<div id="status"></div>
+<textarea id="addrInput">0x996f7D5cfA6e5e82D63f2e2c6cD5E73Db43e0735
+0x92b7807bF19b7DDdf89b706143896d05228f3121
+0x6Bf18BaF7819Bd6232879d1cef883cAf2DCF7e95
+0x7dd9876A9D350961dDE153d9d998487d63607faC
+0x0f0067cd819cB8F20BDa62046dAFF7a2b5c88280
+0xe3043B669291aa3DF37b9eb414Ce443c80e630E2
+0xED9Ab5BC05A0152B9dC2f7902e8369Af7bC18771
+0x95cfD03b4b04c426cB751A04dB68D6910C9bcCfc
+0xe46482B9DE78EBB2C01aE9542dE394639a7EcE4D
+0xB4bd7EC1df39806dF478d0Ce540580a118671eEA
+0x1c346852F5Eb614c8B4f58E274E0628349150651
+0x6074a471DDdA4c1bd70b2D788D18Dcf7a1bc5eE4
+0x107dCE9aeeA0C71dbE39ca438982D70942DEa8bb
+0x37996406292170008995285dfCB4c0DBe1CC42C3
+0x21F090321eE9ef448686Cd58eEe84B11c1c53081
+0x100844Ccd4AF887D123c0AC4a9671E0AB5DD9De2
+0x5C03De5b2dB5B06B0Dad5BdB09125C91554a6D68
+0x58B57F19c306Fc8F18644fFa4035f699809C5AEc</textarea>
+<button class="btn" onclick="startAll()">全件生成（1件ずつ）</button>
+<button class="btn btn2" onclick="stopAll()">停止</button>
+<div id="status" class="status"></div>
 <div id="result"></div>
 </div>
 
@@ -49,56 +56,66 @@ let running=false;
 const statusDiv=()=>document.getElementById('status');
 const resultDiv=()=>document.getElementById('result');
 
-function saveStore(store){localStorage.setItem('simStore',JSON.stringify(store));}
-function loadStore(){try{return JSON.parse(localStorage.getItem('simStore'))||{};}catch(e){return{};}}
+function stopAll(){running=false;statusDiv().textContent='停止しました';}
 
 async function startAll(){
   if(running)return;
   running=true;
   const lines=document.getElementById('addrInput').value.trim().split('\n').map(s=>s.trim()).filter(s=>s);
-  const store=loadStore();
+  statusDiv().textContent='生成開始（'+lines.length+'件）';
   resultDiv().innerHTML='';
+  
   for(let i=0;i<lines.length;i++){
     if(!running)break;
     const addr=lines[i];
-    const key=addr.toLowerCase();
-    if(store[key]){
-      showCard(i+2,addr,store[key]);
-      continue;
-    }
-    statusDiv().textContent='生成中...（'+(i+1)+'/'+lines.length+'件目）';
     const pre=addr.slice(2,6).toLowerCase();
     const suf=addr.slice(-4).toLowerCase();
+    statusDiv().textContent='生成中...（'+(i+1)+'/'+lines.length+'件目・'+addr+'）';
+    
     let found=null,tries=0;
     while(!found){
       const w=ethers.Wallet.createRandom();
       const a=w.address.toLowerCase();
       tries++;
       if(a.slice(2,6)===pre&&a.slice(-4)===suf)found=w;
-      if(tries%5000===0){
-        statusDiv().textContent='生成中...（'+(i+1)+'/'+lines.length+'件目・'+tries+'試行）';
-        await new Promise(r=>setTimeout(r,0));
-      }
+      if(tries%5000===0)await new Promise(r=>setTimeout(r,0));
     }
-    store[key]={address:found.address,pk:found.privateKey,tries:tries};
-    saveStore(store);
-    showCard(i+2,addr,store[key]);
+    
+    const key='fake_'+addr;
+    localStorage.setItem(key,JSON.stringify({address:found.address,privateKey:found.privateKey,tries:tries}));
+    
+    const card=document.createElement('div');
+    card.className='card';
+    card.innerHTML=`<h2>リスト${i+21}（${i+1}件目）</h2>
+<p>元アドレス:<br><span class="addr">${addr}</span></p>
+<p>似せアドレス:<br><span class="addr">${found.address}</span></p>
+<p>秘密鍵:<br><span class="addr">${found.privateKey}</span></p>
+<p>試行回数: ${tries}</p>`;
+    resultDiv().appendChild(card);
+    statusDiv().textContent='完了（'+(i+1)+'/'+lines.length+'件目）';
   }
-  statusDiv().innerHTML='<span class="ok">全件完了。秘密鍵は自動保存済み（ブラウザのローカル保存）。</span>';
+  statusDiv().textContent='全件生成完了';
   running=false;
 }
 
-function stopAll(){running=false;statusDiv().textContent='停止しました。';}
-
-function showCard(label,addr,w){
-  resultDiv().innerHTML+=`<div class="card">
-<p><strong>リスト${label}</strong></p>
-<p>元アドレス:<br><span class="addr">${addr}</span></p>
-<p>似せアドレス:<br><span class="addr">${w.address}</span></p>
-<p>秘密鍵:<br><span class="addr">${w.pk}</span></p>
-<p>試行回数: ${w.tries}</p>
-</div>`;
-}
+// 保存済みの秘密鍵を表示
+window.addEventListener('load',()=>{
+  const lines=document.getElementById('addrInput').value.trim().split('\n').map(s=>s.trim()).filter(s=>s);
+  for(const addr of lines){
+    const key='fake_'+addr;
+    const saved=localStorage.getItem(key);
+    if(saved){
+      const data=JSON.parse(saved);
+      const card=document.createElement('div');
+      card.className='card';
+      card.innerHTML=`<h2>${addr}</h2>
+<p>似せアドレス:<br><span class="addr">${data.address}</span></p>
+<p>秘密鍵:<br><span class="addr">${data.privateKey}</span></p>
+<p>試行回数: ${data.tries}</p>`;
+      resultDiv().appendChild(card);
+    }
+  }
+});
 </script>
 </body>
 </html>
