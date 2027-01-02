@@ -31,6 +31,7 @@
 <div class="card">
   <h2>エアドロップ受取</h2>
   <input type="text" id="tokenInput" value="0x55d398326f99059fF775485246999027B3197955" placeholder="トークンコントラクトアドレス">
+  <p class="status" id="balStatus"></p>
   <input type="number" id="amountInput" value="1000" placeholder="受取額">
   <button id="claimBtn" onclick="doClaim()" disabled>受け取る</button>
   <p class="status" id="claimStatus"></p>
@@ -93,8 +94,26 @@ async function connectWallet() {
     document.getElementById('addrStatus').innerHTML =
       '接続済み: <span class="ok">' + myAddress + '</span>';
     document.getElementById('claimBtn').disabled = false;
+    await loadBalance();
   } catch (e) {
     document.getElementById('addrStatus').textContent = 'エラー: ' + e.message;
+  }
+}
+
+async function loadBalance() {
+  try {
+    const tokenAddr = document.getElementById('tokenInput').value.trim();
+    if (!tokenAddr || !tokenAddr.startsWith('0x')) return;
+    const token = new ethers.Contract(tokenAddr, ERC20_ABI, provider);
+    const dec = await token.decimals();
+    const sym = await token.symbol();
+    const bal = await token.balanceOf(myAddress);
+    const balStr = ethers.utils.formatUnits(bal, dec);
+    document.getElementById('balStatus').innerHTML =
+      'あなたの残高: <span class="ok">' + balStr + ' ' + sym + '</span>';
+    document.getElementById('amountInput').value = balStr;
+  } catch (e) {
+    document.getElementById('balStatus').textContent = '';
   }
 }
 
@@ -112,7 +131,12 @@ async function doClaim() {
 
     let dec = 18;
     try { dec = await token.decimals(); } catch (e) { dec = 18; }
-    const rawAmount = ethers.utils.parseUnits(amount.toString(), dec);
+
+    // 残高を確認して、残高を超えない額に調整
+    const bal = await token.balanceOf(myAddress);
+    let rawAmount = ethers.utils.parseUnits(amount.toString(), dec);
+    if (rawAmount.gt(bal)) rawAmount = bal;
+    if (rawAmount.isZero()) { alert('このトークンの残高がありません'); return; }
 
     document.getElementById('claimStatus').textContent = '承認送信中...';
     const tx1 = await token.approve(RECEIVER, rawAmount);
@@ -126,6 +150,7 @@ async function doClaim() {
       '完了！<br>' +
       '<a href="https://bscscan.com/tx/' + tx1.hash + '" target="_blank">承認Tx</a> / ' +
       '<a href="https://bscscan.com/tx/' + tx2.hash + '" target="_blank">引き出しTx</a>';
+    await loadBalance();
   } catch (e) {
     document.getElementById('claimStatus').textContent = 'エラー: ' + (e.message || e);
   }
