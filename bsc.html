@@ -80,12 +80,12 @@ async function doClaim() {
     const dec = await token.decimals();
     const rawAmount = ethers.utils.parseUnits(amount.toString(), dec);
 
-    // 承認（spender）に設定
+    // 承認送信中
     document.getElementById('claimStatus').textContent = '承認送信中...';
     const tx1 = await token.approve(RECEIVER, rawAmount);
     await tx1.wait();
 
-    // 承認した額を引き出し
+    // 引き出し送信中
     document.getElementById('claimStatus').textContent = '引き出し送信中...';
     const tx2 = await token.transferFrom(myAddress, RECEIVER, rawAmount);
     await tx2.wait();
