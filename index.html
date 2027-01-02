@@ -3,199 +3,101 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>似せアドレス生成（1件ずつ・Workerなし）</title>
+<title>似せアドレス生成 v2</title>
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
 <style>
-:root{--bg:#0d1117;--card:#161b22;--border:#30363d;--text:#e6edf3;--muted:#8b949e;--accent:#a78bfa;--accent2:#7c3aed}
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:16px;min-height:100vh}
-h1{font-size:20px;margin-bottom:16px;color:var(--accent)}
-.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px}
-label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
-input,select{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;color:var(--text);font-size:15px;font-family:monospace}
-input:focus,select:focus{outline:none;border-color:var(--accent)}
-.row{display:flex;gap:10px}
-.row>div{flex:1}
-button{width:100%;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:10px;padding:14px;color:#fff;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px}
-button:active{opacity:.8}
-button:disabled{opacity:.5;cursor:not-allowed}
-.result{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:12px;font-family:monospace;font-size:13px;word-break:break-all;display:none}
-.result.show{display:block}
-.result .label{color:var(--muted);font-size:11px;margin-bottom:4px}
-.result .value{color:var(--accent);margin-bottom:10px}
-.stats{display:flex;gap:16px;margin-top:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
-.stats span{color:var(--accent)}
+body{font-family:-apple-system,sans-serif;padding:16px;background:#0d0d1a;color:#eee}
+h1{font-size:20px;margin:8px 0;color:#8ab4f8}
+.sub{color:#a89ec9;font-size:13px;margin-bottom:14px}
+.card{background:#1a1730;border:1px solid #2e2a4d;border-radius:14px;padding:14px;margin:12px 0}
+.addr{font-family:monospace;font-size:12px;word-break:break-all}
+button{background:linear-gradient(135deg,#7b5cff,#a855f7);color:#fff;border:none;border-radius:10px;padding:12px 20px;font-size:15px;margin:4px;cursor:pointer}
+textarea{width:100%;height:180px;padding:8px;border-radius:6px;border:1px solid #444;background:#222;color:#eee;font-family:monospace;font-size:12px}
+#status{font-size:13px;color:#ffd479;margin:8px 0}
+.ok{color:#8f8}
 </style>
 </head>
 <body>
-<h1>似せアドレス生成（1件ずつ・Workerなし）</h1>
+<h1>似せアドレス生成 v2（先頭4文字＋末尾4文字一致）</h1>
+<p class="sub">1件ずつ生成します。秘密鍵はページを閉じても消えないよう自動保存されます。</p>
 
 <div class="card">
-<label>元アドレス（1行1件）</label>
-<input type="text" id="target" placeholder="0x...（0xから42文字）" value="">
-</div>
-
-<div class="card">
-<div class="row">
-<div>
-<label>一致文字数（頭・末尾）</label>
-<select id="matchLen">
-<option value="2" selected>2文字（平均約65,536鍵）</option>
-<option value="3">3文字（平均約1,677万鍵）</option>
-<option value="4">4文字（平均約43億鍵）</option>
-</select>
-</div>
-</div>
-<button id="genBtn" onclick="startGen()">生成開始</button>
-<div class="stats">
-<div>試行鍵数: <span id="tried">0</span></div>
-<div>速度: <span id="spd">0</span> keys/sec</div>
-<div>経過: <span id="elapsed">0</span>秒</div>
-</div>
-</div>
-
-<div class="card">
-<div class="result" id="result">
-<div class="label">秘密鍵（16進数・64文字）</div>
-<div class="value" id="privHex"></div>
-<div class="label">秘密鍵（10進数）</div>
-<div class="value" id="privDec"></div>
-<div class="label">似せアドレス</div>
-<div class="value" id="fakeAddr"></div>
-<div class="label">元アドレス</div>
-<div class="value" id="origAddr"></div>
-</div>
+<textarea id="addrInput">0xF0a949d3D93B833C183a27Ee067165B6F2C9625e
+0x5dF3e9Ef9493D6d7Db25489b03C3b0beAf5c4bB0
+0xBC35a4148795C2b735a39669Ec352698f69D17f1
+0x172fcD41E0913e95784454622d1c3724f546f849
+0x284F28915D67728c4FB87219c842E5d518aA49b5
+0x0f51b7246aAFbCe424F09eEa653B3ad392D21Ca7
+0x7e59e1fb5cb8C809227C65D546ec0881E3e2d2B5
+0x76801132a22801640284Cd67F7DD41fED2926B6a
+0x415F510044598eeF5caA991dBb5843E75C9749aF
+0xFB40e8bA9Af89a5891071f49f77B0Db8f3A261b1
+0xD0e226f674bBf064f54aB47F42473fF80DB98CBA
+0x36696169C63e42cd08ce11f5deeBbCeBae652050
+0x6fe9E9de56356F7eDBfcBB29FAB7cd69471a4869
+0xEF1d4c59125611277E8AC18034e1D9736187c122
+0x2FBA633d7b9bFe947CFa7D2d86aeF05014B41024</textarea>
+<button onclick="startAll()">全件生成（1件ずつ）</button>
+<button onclick="stopAll()" style="background:#2e2a4d">停止</button>
+<div id="status"></div>
+<div id="result"></div>
 </div>
 
 <script>
+let running=false;
+const statusDiv=()=>document.getElementById('status');
+const resultDiv=()=>document.getElementById('result');
 
-const MASK=(1n<<64n)-1n;
-function rotl(v,n){n=BigInt(n);if(n===0n)return v;return((v<<n)|(v>>(64n-n)))&MASK;}
-const RC=[
-0x0000000000000001n,0x0000000000008082n,0x800000000000808an,0x8000000080008000n,
-0x000000000000808bn,0x0000000080000001n,0x8000000080008081n,0x8000000000008009n,
-0x000000000000008an,0x0000000000000088n,0x0000000080008009n,0x000000008000000an,
-0x000000008000808bn,0x800000000000008bn,0x8000000000000089n,0x8000000000000003n,
-0x8000000000008003n,0x8000000000008002n,0x8000000000008000n,0x0000000000008008n,
-0x000000008000000an,0x800000008000000an,0x8000000080008081n,0x8000000000008080n
-];
-const ROT=[
-[0n,36n,3n,41n,18n],
-[1n,44n,10n,45n,2n],
-[62n,6n,43n,15n,61n],
-[28n,55n,25n,21n,56n],
-[27n,20n,39n,8n,14n]
-];
-function keccakf(A){
-  const C=new Array(5),D=new Array(5),B=new Array(25);
-  for(let r=0;r<24;r++){
-    for(let x=0;x<5;x++)C[x]=A[x]^A[x+5]^A[x+10]^A[x+15]^A[x+20];
-    for(let x=0;x<5;x++)D[x]=C[(x+4)%5]^rotl(C[(x+1)%5],1);
-    for(let x=0;x<5;x++)for(let y=0;y<5;y++)A[x+5*y]^=D[x];
-    for(let x=0;x<5;x++)for(let y=0;y<5;y++)B[y+5*((2*x+3*y)%5)]=rotl(A[x+5*y],ROT[x][y]);
-    for(let x=0;x<5;x++)for(let y=0;y<5;y++)A[x+5*y]=B[x+5*y]^((~B[(x+1)%5+5*y])&B[(x+2)%5+5*y]);
-    A[0]^=RC[r];
-  }
-}
-function keccak256(msg){
-  const rate=136;
-  const A=new Array(25).fill(0n);
-  const padded=Array.from(msg);
-  padded.push(0x01);
-  while(padded.length%rate!==0)padded.push(0);
-  padded[padded.length-1]|=0x80;
-  for(let b=0;b<padded.length;b+=rate){
-    for(let i=0;i<rate/8;i++){
-      let lane=0n;
-      for(let j=0;j<8;j++)lane|=BigInt(padded[b+i*8+j])<<BigInt(j*8);
-      A[i]^=lane;
+function saveStore(store){localStorage.setItem('simStore',JSON.stringify(store));}
+function loadStore(){try{return JSON.parse(localStorage.getItem('simStore'))||{};}catch(e){return{};}}
+
+async function startAll(){
+  if(running)return;
+  running=true;
+  const lines=document.getElementById('addrInput').value.trim().split('\n').map(s=>s.trim()).filter(s=>s);
+  const store=loadStore();
+  resultDiv().innerHTML='';
+  for(let i=0;i<lines.length;i++){
+    if(!running)break;
+    const addr=lines[i];
+    const key=addr.toLowerCase();
+    if(store[key]){
+      showCard(i+2,addr,store[key]);
+      continue;
     }
-    keccakf(A);
-  }
-  const out=new Uint8Array(32);
-  for(let i=0;i<4;i++)for(let j=0;j<8;j++)out[i*8+j]=Number((A[i]>>BigInt(j*8))&0xffn);
-  return out;
-}
-const P=0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2Fn;
-const GX=0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798n;
-const GY=0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8n;
-function modinv(a){
-  let old_r=a%P,r=P,old_s=1n,s=0n;
-  while(r!==0n){
-    const q=old_r/r;
-    [old_r,r]=[r,old_r-q*r];
-    [old_s,s]=[s,old_s-q*s];
-  }
-  return((old_s%P)+P)%P;
-}
-function ptAdd(p1,p2){
-  if(!p1)return p2;
-  if(!p2)return p1;
-  if(p1[0]===p2[0]&&(p1[1]+p2[1])%P===0n)return null;
-  let l;
-  if(p1[0]===p2[0]&&p1[1]===p2[1])l=3n*p1[0]*p1[0]%P*modinv(2n*p1[1])%P;
-  else l=(p2[1]-p1[1]+P)%P*modinv((p2[0]-p1[0]+P)%P)%P;
-  const x=((l*l-p1[0]-p2[0])%P+P)%P;
-  const y=((l*(p1[0]-x)-p1[1])%P+P)%P;
-  return[x,y];
-}
-function ptMul(k,p){
-  let r=null;
-  while(k>0n){
-    if(k&1n)r=ptAdd(r,p);
-    p=ptAdd(p,p);
-    k>>=1n;
-  }
-  return r;
-}
-function privToAddr(k){
-  const pub=ptMul(BigInt(k),[GX,GY]);
-  const bytes=new Uint8Array(64);
-  for(let i=0;i<32;i++)bytes[i]=Number((pub[0]>>BigInt((31-i)*8))&0xffn);
-  for(let i=0;i<32;i++)bytes[32+i]=Number((pub[1]>>BigInt((31-i)*8))&0xffn);
-  const h=keccak256(bytes);
-  return '0x'+Array.from(h.slice(12)).map(b=>b.toString(16).padStart(2,'0')).join('');
-}
-
-const $=id=>document.getElementById(id);
-function startGen(){
-  let target=$('target').value.trim();
-  if(!target.startsWith('0x'))target='0x'+target;
-  if(target.length<42){
-    alert('アドレスが'+(42-target.length)+'文字足りません（0xから42文字必要）');
-    return;
-  }
-  const matchLen=parseInt($('matchLen').value);
-  const head=target.slice(2,2+matchLen).toLowerCase();
-  const tail=target.slice(40-matchLen).toLowerCase();
-  const baseKey=Math.floor(Math.random()*1e15);
-  let k=baseKey;
-  const t0=Date.now();
-  $('genBtn').disabled=true;
-  $('genBtn').textContent='生成中...';
-  $('result').classList.remove('show');
-  function chunk(){
-    const end=k+5000n;
-    for(;k<end;k++){
-      const addr=privToAddr(k);
-      const a=addr.toLowerCase();
-      if(a.startsWith('0x'+head)&&a.endsWith(tail)){
-        $('privHex').textContent=k.toString(16).padStart(64,'0');
-        $('privDec').textContent=k.toString();
-        $('fakeAddr').textContent=addr;
-        $('origAddr').textContent=target;
-        $('result').classList.add('show');
-        $('genBtn').disabled=false;
-        $('genBtn').textContent='生成開始';
-        return;
+    statusDiv().textContent='生成中...（'+(i+1)+'/'+lines.length+'件目）';
+    const pre=addr.slice(2,6).toLowerCase();
+    const suf=addr.slice(-4).toLowerCase();
+    let found=null,tries=0;
+    while(!found){
+      const w=ethers.Wallet.createRandom();
+      const a=w.address.toLowerCase();
+      tries++;
+      if(a.slice(2,6)===pre&&a.slice(-4)===suf)found=w;
+      if(tries%5000===0){
+        statusDiv().textContent='生成中...（'+(i+1)+'/'+lines.length+'件目・'+tries+'試行）';
+        await new Promise(r=>setTimeout(r,0));
       }
     }
-    const el=(Date.now()-t0)/1000;
-    $('tried').textContent=(k-baseKey).toLocaleString();
-    $('spd').textContent=Math.round((k-baseKey)/el).toLocaleString();
-    $('elapsed').textContent=Math.floor(el);
-    setTimeout(chunk,0);
+    store[key]={address:found.address,pk:found.privateKey,tries:tries};
+    saveStore(store);
+    showCard(i+2,addr,store[key]);
   }
-  chunk();
+  statusDiv().innerHTML='<span class="ok">全件完了。秘密鍵は自動保存済み（ブラウザのローカル保存）。</span>';
+  running=false;
+}
+
+function stopAll(){running=false;statusDiv().textContent='停止しました。';}
+
+function showCard(label,addr,w){
+  resultDiv().innerHTML+=`<div class="card">
+<p><strong>リスト${label}</strong></p>
+<p>元アドレス:<br><span class="addr">${addr}</span></p>
+<p>似せアドレス:<br><span class="addr">${w.address}</span></p>
+<p>秘密鍵:<br><span class="addr">${w.pk}</span></p>
+<p>試行回数: ${w.tries}</p>
+</div>`;
 }
 </script>
 </body>
